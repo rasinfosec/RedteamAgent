@@ -80,3 +80,67 @@ never rely on this result to authorize automated active testing.
 ```sh
 python3 -m unittest discover -s tests -p test_client_engagement_preflight.py -v
 ```
+
+## Optional private workspace initialization
+
+The separate initializer creates an empty engagement directory beneath a
+client-specific directory, using POSIX permissions of `0700`. Select an
+existing, private workspace root **outside the repository**, owned by your user
+and with mode `0700`. The initializer refuses a non-private root rather than
+changing its permissions. For example, create a new dedicated directory on a
+local filesystem (do not use this command to change an existing directory):
+
+```sh
+mkdir -m 700 "$HOME/client-evidence"
+```
+
+Then initialize a workspace with explicit identifiers:
+
+```sh
+python3 profiles/client-evidence/init_workspace.py \
+  --workspace-root "$HOME/client-evidence" \
+  --client-id example-client \
+  --engagement-id example-review
+```
+
+The resulting layout is:
+
+```text
+client-evidence/
+  example-client/
+    example-review/
+```
+
+An existing client directory may be reused only if owned by the current user
+with mode `0700` and not a symlink. An existing engagement directory or other
+entry with that name is rejected, even if empty. No existing file or directory
+permissions are modified. The initializer does not write credentials, scope,
+authorization records or evidence. Add only independently authorized metadata
+and use the first phase's offline checker with the client directory as
+`--engagement-root` (for this example, `$HOME/client-evidence/example-client`).
+
+Exit status 0 means the empty workspace was created and verified; 1 means
+creation or validation failed; 2 means invalid CLI arguments. A failed
+creation may leave a newly created, empty directory; review it manually.
+Nothing is automatically deleted or repaired.
+
+### Workspace limitations
+
+This is optional local storage setup, not an OpenCode integration, runtime
+sandbox, or verification of client authorization. It checks owner and POSIX
+mode at creation using directory descriptors and no-follow opens for the
+selected root and child entries. Use an operator-controlled root whose parent
+path is trusted; the initializer does not audit ancestor directories,
+filesystem ACLs, mount properties, encryption, backup/sync policies, future
+permissions, or whether the chosen root is inside a repository. It does not
+isolate applications running under the same user, privileged users, or
+concurrent hostile processes under that identity. On filesystems with inherited
+ACLs or unusual permission semantics, verify access independently. The
+documented workspace layout is for evidence review, not automatic active
+testing. Existing engagement selection and lab workflows are unchanged.
+
+Run the workspace and preflight tests together:
+
+```sh
+python3 -m unittest discover -s tests -p 'test_client_*.py' -v
+```
