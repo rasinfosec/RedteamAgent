@@ -254,6 +254,8 @@ Phase 5: REPORT ── report-writer with coverage statistics + intelligence sum
 
 ## Common Commands
 
+To initialize and select an engagement without starting testing, use the optional [manual engagement initializer](docs/manual-engagement.md).
+
 | Command | Description |
 |---------|-------------|
 | `/engage <url>` | Start a new engagement (semi-autonomous) |

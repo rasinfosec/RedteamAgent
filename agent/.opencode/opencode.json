@@ -162,6 +162,12 @@
     }
   },
   "command": {
+    "init": {
+      "description": "Initialize and select an engagement without starting testing",
+      "template": "{file:commands/init.md}\n\n$ARGUMENTS",
+      "agent": "operator",
+      "subtask": false
+    },
     "engage": {
       "description": "Start engagement (add --auto for fully autonomous mode)",
       "template": "{file:commands/engage.md}\n\n$ARGUMENTS",
