@@ -54,6 +54,9 @@ class CoreInstallerTest(unittest.TestCase):
         write(self.agent / ".env.example", "EXAMPLE=fixture\n")
         self.config = self.agent / ".opencode/opencode.json"
         self.settings = {
+            "providers": {"ollama": {"settings": {"baseURL": "http://127.0.0.1:11434/v1"}}},
+            "policies": [{"action": "provider.use", "resource": "*", "effect": "deny"},
+                         {"action": "provider.use", "resource": "ollama", "effect": "allow"}],
             "instructions": [".opencode/instructions/INSTRUCTIONS.md"],
             "skills": {"paths": ["skills"]},
             "permission": {"skill": {"*": "ask", "using-superpowers": "deny"}},
@@ -118,6 +121,32 @@ class CoreInstallerTest(unittest.TestCase):
         self.assertFalse(self.target.exists())
         self.settings["permission"]["skill"]["*"] = "ask"
         self.settings["mcp"]["fixture"]["enabled"] = True
+        self.save_config()
+        self.assertNotEqual(self.run_installer("--core-only", "opencode", self.target).returncode, 0)
+        self.assertFalse(self.target.exists())
+
+    def test_remote_model_endpoint_rejected_in_local_baseline(self):
+        self.settings["providers"]["ollama"]["settings"]["baseURL"] = "https://example.invalid/v1"
+        self.save_config()
+        self.assertNotEqual(self.run_installer("--core-only", "opencode", self.target).returncode, 0)
+        self.assertFalse(self.target.exists())
+
+    def test_other_provider_policy_rejected_in_local_baseline(self):
+        self.settings["policies"].append(
+            {"action": "provider.use", "resource": "cloud-fixture", "effect": "allow"})
+        self.save_config()
+        self.assertNotEqual(self.run_installer("--core-only", "opencode", self.target).returncode, 0)
+        self.assertFalse(self.target.exists())
+
+    def test_explicit_ollama_model_accepted_in_local_baseline(self):
+        self.settings["model"] = "ollama/fixture-local"
+        self.settings["small_model"] = "ollama/fixture-small"
+        self.save_config()
+        self.require_success(self.run_installer("--dry-run", "--core-only", "opencode", self.target))
+        self.assertFalse(self.target.exists())
+
+    def test_non_ollama_model_rejected_in_local_baseline(self):
+        self.settings["model"] = "cloud-fixture/example"
         self.save_config()
         self.assertNotEqual(self.run_installer("--core-only", "opencode", self.target).returncode, 0)
         self.assertFalse(self.target.exists())

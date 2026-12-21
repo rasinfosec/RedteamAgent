@@ -1,10 +1,10 @@
 # MacBook local integration preparation
 
-The intended development layout for this baseline is OpenCode on macOS, Burp Suite Professional with the existing PortSwigger MCP Server extension on the same Mac, and the existing Kali Docker image on the same Mac. The model provider can be local or separately configured on a private inference host. No new MCP integration is active in the checked-in configuration.
+The intended development layout for this baseline is OpenCode on macOS, Burp Suite Professional with the existing PortSwigger MCP Server extension on the same Mac, and the existing Kali Docker image on the same Mac. The default model provider is the MacBook's loopback Ollama server; a separately reviewed private inference host is a future option. Follow the [local inference guide](local-inference.md) to disable Ollama cloud features and confirm the exact locally installed model. No new MCP integration is active in the checked-in core configuration.
 
 ## OpenCode
 
-The validated baseline retains the V1 configuration form for compatibility. Before migrating to native V2 or introducing a separately reviewed integration profile, verify the installed client version and effective permissions. See [OpenCode migration](https://opencode.ai/docs/migrate-v1/) and [MCP configuration](https://opencode.ai/docs/mcp-servers/).
+The baseline retains V1 agent and permission fields alongside native V2 provider and policy fields. Before further migration or introducing a separately reviewed integration profile, verify the installed client version and effective permissions. See [OpenCode migration](https://opencode.ai/docs/migrate-v1/) and [MCP configuration](https://opencode.ai/docs/mcp-servers/).
 
 From a core-only runtime, verify the baseline:
 

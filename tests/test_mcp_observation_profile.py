@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 class ObservationProfileTest(unittest.TestCase):
     def test_only_loopback_burp_descriptor_is_enabled(self):
         profile = json.loads((ROOT / "profiles/mcp-observation/opencode.json").read_text())
-        self.assertEqual(set(profile), {"$schema", "mcp", "permissions"})
+        self.assertEqual(set(profile), {"$schema", "providers", "policies", "mcp", "permissions"})
         self.assertEqual(profile["mcp"], {"servers": {"burp_observe": {
             "type": "remote", "url": "http://127.0.0.1:9876/mcp",
             "oauth": False, "disabled": False, "codemode": False,
@@ -23,6 +23,19 @@ class ObservationProfileTest(unittest.TestCase):
             {"action": "burp_observe_get_proxy_http_history",
              "resource": "*", "effect": "ask"},
         ])
+
+    def test_both_profiles_restrict_models_to_loopback_ollama(self):
+        for path in ("agent/.opencode/opencode.json", "profiles/mcp-observation/opencode.json"):
+            with self.subTest(path=path):
+                config = json.loads((ROOT / path).read_text())
+                self.assertEqual(config["providers"], {
+                    "ollama": {"settings": {"baseURL": "http://127.0.0.1:11434/v1"}}})
+                self.assertEqual(config["policies"], [
+                    {"action": "provider.use", "resource": "*", "effect": "deny"},
+                    {"action": "provider.use", "resource": "ollama", "effect": "allow"},
+                ])
+                self.assertNotIn("model", config)
+                self.assertNotIn("small_model", config)
 
     def test_core_profile_unchanged_and_disconnected(self):
         config = json.loads((ROOT / "agent/.opencode/opencode.json").read_text())

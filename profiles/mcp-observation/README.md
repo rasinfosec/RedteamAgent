@@ -13,7 +13,7 @@ mkdir "$HOME/redteam-mcp-observation" &&
   opencode mcp list
 ```
 
-The profile uses one loopback MCP connection and does not select a model. Explicitly select the intended approved model provider before using any application data. Keep the initial connection test synthetic. Inspect effective permissions before any model request: no shell, file editing, subagents, generic execution, active HTTP requests, or other MCP tools should be available. If a tool other than the intended proxy-history read is available, stop and review the configuration. Do not use real customer traffic or credentials while validating.
+The profile uses one loopback MCP connection and restricts OpenCode to loopback Ollama, without preselecting a model. Follow the [local inference guide](../../docs/local-inference.md) to disable Ollama cloud features and select an installed local model explicitly before using any application data. Keep the initial connection test synthetic. Inspect effective permissions before any model request: no shell, file editing, subagents, generic execution, active HTTP requests, or other MCP tools should be available. If a tool other than the intended proxy-history read is available, stop and review the configuration. Do not use real customer traffic or credentials while validating.
 
 The endpoint and tool name depend on the installed extension. This configuration is statically checked but has not been runtime-tested on your MacBook. It deliberately does not install or connect the general Kali terminal-command bridge. Do not use it as a replacement for the core configuration or merge the permission exception into the autonomous agent project.
 

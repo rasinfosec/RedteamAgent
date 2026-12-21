@@ -21,6 +21,19 @@ def main():
     except (OSError, ValueError) as exc:
         raise SystemExit(f"FAIL: cannot read configuration: {exc}") from exc
 
+    require(config.get("providers") == {
+                "ollama": {"settings": {"baseURL": "http://127.0.0.1:11434/v1"}}},
+            "the local baseline must configure only the loopback Ollama endpoint")
+    require(config.get("policies") == [
+                {"action": "provider.use", "resource": "*", "effect": "deny"},
+                {"action": "provider.use", "resource": "ollama", "effect": "allow"}],
+            "the local baseline must deny all providers except Ollama")
+    for field in ("model", "small_model"):
+        value = config.get(field)
+        require(value is None or (isinstance(value, str) and
+                                  value.startswith("ollama/") and len(value) > len("ollama/")),
+                f"{field} must be omitted or select an explicit Ollama model")
+
     require(config.get("instructions") == [GLOBAL_RULES],
             "the explicit instruction list must contain only the reviewed global rules")
     require(config.get("skills", {}).get("paths") == ["skills"],
@@ -74,6 +87,8 @@ def main():
     print(f"PASS: {len(skill_files)} skill files are not explicitly preloaded")
     print("PASS: baseline MCP servers disabled; Burp loopback descriptor and tool-deny entries verified")
     print("PASS: skill approval and deny rules present")
+    print("PASS: loopback Ollama endpoint and Ollama-only provider policy present")
+    print("Review the running Ollama server's cloud-disable setting separately.")
     print("Static project configuration only. Check effective client permissions and context"
           " on the installed OpenCode version before use.")
     return 0

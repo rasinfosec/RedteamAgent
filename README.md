@@ -116,7 +116,7 @@ opencode
 ```
 
 **Notes**
-- Configure your LLM provider in `.opencode/opencode.json`.
+- The fork defaults to loopback Ollama only. Select an installed model and separately disable Ollama cloud features as described in [the local inference guide](docs/local-inference.md).
 - OpenCode can optionally use the local Metasploit MCP path during `Exploit` when a finding clearly maps to a known module family, service, product/version, or CVE.
 
 ### Claude Code
@@ -399,7 +399,7 @@ The repository tracks one explicit global instruction file: `.opencode/instructi
 
 Install from a checkout of this fork to a separate runtime directory. The standalone installer defaults to `rasinfosec/RedteamAgent` on `master`; set `REDTEAM_REF` to a reviewed fork ref when downloading a different revision. While testing an unmerged feature branch, use its local checkout instead of the master installation URL.
 
-The original V1 schema is retained. Confirm compatibility and actual context usage with your installed OpenCode version before using the runtime. Other global or project instructions, the operator prompt, skill metadata, tool descriptions, and conversation history can still consume context. Review effective permissions and keep active integrations disabled during validation.
+V1 agent and permission fields are retained, alongside V2 top-level provider and policy fields for the Ollama-only local default. Confirm compatibility, effective provider restrictions, and actual context usage with your installed OpenCode version before using the runtime. Other global or project instructions, the operator prompt, skill metadata, tool descriptions, and conversation history can still consume context. Review effective permissions and keep active integrations disabled during validation.
 
 ### Add References
 
