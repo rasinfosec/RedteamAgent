@@ -7,7 +7,71 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / ".opencode" / "opencode.json"
-GLOBAL_RULES = ".opencode/instructions/INSTRUCTIONS.md"
+GLOBAL_RULES = ".opencode/instructions/EVIDENCE_REVIEW.md"
+EXPECTED_REVIEW_POLICIES = [
+    {
+        "action": "provider.use",
+        "resource": "*",
+        "effect": "deny"
+    },
+    {
+        "action": "provider.use",
+        "resource": "ollama",
+        "effect": "allow"
+    },
+    {
+        "action": "mcp.use",
+        "resource": "*",
+        "effect": "deny"
+    },
+    {
+        "action": "skill.use",
+        "resource": "*",
+        "effect": "deny"
+    },
+    {
+        "action": "plugin.use",
+        "resource": "*",
+        "effect": "deny"
+    },
+    {
+        "action": "plugin.use",
+        "resource": "opencode.provider.ollama",
+        "effect": "allow"
+    },
+    {
+        "action": "tool.use",
+        "resource": "*",
+        "effect": "deny"
+    },
+    {
+        "action": "tool.use",
+        "resource": "read:*",
+        "effect": "allow"
+    },
+    {
+        "action": "tool.use",
+        "resource": "glob:*",
+        "effect": "allow"
+    },
+    {
+        "action": "tool.use",
+        "resource": "grep:*",
+        "effect": "allow"
+    },
+    {
+        "action": "tool.use",
+        "resource": "question:*",
+        "effect": "allow"
+    }
+]
+EXPECTED_REVIEW_AGENT = {
+    "description": "Evidence reviewer: analyze approved local evidence, explain findings and prepare human review requests without active testing.",
+    "mode": "primary",
+    "prompt": "{file:prompts/agents/evidence-reviewer.txt}",
+    "read": True, "write": False, "edit": False, "bash": False,
+    "glob": True, "grep": True,
+}
 
 
 def require(condition, message):
@@ -24,10 +88,13 @@ def main():
     require(config.get("providers") == {
                 "ollama": {"settings": {"baseURL": "http://127.0.0.1:11434/v1"}}},
             "the local baseline must configure only the loopback Ollama endpoint")
-    require(config.get("policies") == [
-                {"action": "provider.use", "resource": "*", "effect": "deny"},
-                {"action": "provider.use", "resource": "ollama", "effect": "allow"}],
-            "the local baseline must deny all providers except Ollama")
+    require(config.get("policies") == EXPECTED_REVIEW_POLICIES,
+            "the deny-by-default review safety lock and Ollama-only provider policy must remain intact")
+    require(config.get("default_agent") == "evidence-reviewer" and
+            config.get("agent") == {"evidence-reviewer": EXPECTED_REVIEW_AGENT},
+            "the default review profile must not register active testing agents")
+    require(config.get("command") == {} and config.get("plugin") == [],
+            "legacy commands and custom plugins must not be activated in review mode")
     for field in ("model", "small_model"):
         value = config.get(field)
         require(value is None or (isinstance(value, str) and
@@ -39,7 +106,7 @@ def main():
     require(config.get("skills", {}).get("paths") == ["skills"],
             "project-relative skill discovery is not configured")
     permission = config.get("permission", {}).get("skill", {})
-    require(permission.get("*") == "ask", "skill loading must require approval")
+    require(permission.get("*") == "deny", "skill loading must stay disabled during the safety hold")
     require(permission.get("using-superpowers") == "deny", "existing deny rule was removed")
     servers = config.get("mcp", {})
     require(isinstance(servers, dict) and
@@ -68,25 +135,17 @@ def main():
     require(global_path.is_file(), "the global rules file is missing")
     skill_files = sorted((ROOT / "skills").glob("*/SKILL.md"))
     require(bool(skill_files), "the skills directory is missing or empty")
-    operator = ROOT / ".opencode/prompts/agents/operator.txt"
-    require(operator.is_file(), "the OpenCode operator prompt is missing")
-    prompt = operator.read_text(encoding="utf-8")
-    require("Skill bodies and the reference index are not global instructions" in prompt,
-            "the operator still assumes preloaded skill bodies")
-
-    # Shared prompt sources exist in a checkout, not in the installed OpenCode runtime.
-    core_file = ROOT / "operator-core.md"
-    if core_file.is_file():
-        core = core_file.read_text(encoding="utf-8").strip()
-        for relative in (".opencode/prompts/agents/operator.txt", "AGENTS.md", "CLAUDE.md"):
-            generated = ROOT / relative
-            require(generated.is_file() and core in generated.read_text(encoding="utf-8"),
-                    f"shared prompt does not match {relative}")
+    reviewer = ROOT / ".opencode/prompts/agents/evidence-reviewer.txt"
+    require(reviewer.is_file(), "the evidence-reviewer prompt is missing")
+    require("Approval is a record for the human" in reviewer.read_text(encoding="utf-8"),
+            "the reviewer approval boundary is missing")
+    require("does not enable active tools" in global_path.read_text(encoding="utf-8"),
+            "the global review-only approval boundary is missing")
 
     print(f"PASS: one explicit global instructions file ({global_path.stat().st_size:,} bytes)")
-    print(f"PASS: {len(skill_files)} skill files are not explicitly preloaded")
+    print(f"PASS: {len(skill_files)} skill files retained on disk, loading denied during review hold")
     print("PASS: baseline MCP servers disabled; Burp loopback descriptor and tool-deny entries verified")
-    print("PASS: skill approval and deny rules present")
+    print("PASS: review-only tool lock, single review agent, skill and plugin policies present")
     print("PASS: loopback Ollama endpoint and Ollama-only provider policy present")
     print("Review the running Ollama server's cloud-disable setting separately.")
     print("Static project configuration only. Check effective client permissions and context"

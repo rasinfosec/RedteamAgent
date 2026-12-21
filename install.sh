@@ -19,17 +19,14 @@
 set -e
 
 show_help() {
-  echo "Usage: $0 [--dry-run] [--force] [--core-only] <opencode|claude|codex|docker> [target_dir]"
+  echo "Usage: $0 [--dry-run] [--core-only] opencode [target_dir]"
   echo ""
-  echo "  opencode  — Install for OpenCode (source files, no build needed)"
-  echo "  claude    — Install for Claude Code (generates .claude/agents + commands)"
-  echo "  codex     — Install for Codex (generates .codex/agents)"
-  echo "  docker    — Install the all-in-one Docker runtime with generated run.sh"
+  echo "  opencode  — Install the review-only OpenCode runtime"
+  echo "  Legacy Claude, Codex, all-in-one Docker and automatic tooling setup are held pending safety review."
   echo ""
   echo "Options:"
   echo "  --dry-run    Validate install steps without writing files"
-  echo "  --force      Force rebuild of product-related Docker images"
-  echo "  --core-only  OpenCode only: copy runtime without Docker/tool setup or verification"
+  echo "  --core-only  Review-only profile (the default; no automatic tool setup)"
   echo "  -h, --help   Show this help and exit"
   echo ""
   echo "  Supported platforms: macOS, Linux"
@@ -66,14 +63,15 @@ if [ -z "$PRODUCT" ]; then
   exit 1
 fi
 
-if $CORE_ONLY && [ "$PRODUCT" != "opencode" ]; then
-  echo "--core-only is supported only for OpenCode." >&2
+if [ "$PRODUCT" != "opencode" ]; then
+  echo "Safety hold: only the review-only OpenCode runtime is available." >&2
   exit 2
 fi
-if $CORE_ONLY && $FORCE_REBUILD; then
-  echo "--core-only cannot be combined with --force." >&2
+if $FORCE_REBUILD; then
+  echo "Safety hold: automatic tool image builds are not enabled by the review installer." >&2
   exit 2
 fi
+CORE_ONLY=true
 
 REPO_URL="https://github.com/rasinfosec/RedteamAgent.git"
 INSTALL_DIR="${TARGET_DIR:-${REDTEAM_DIR:-$HOME/redteam-agent}}"
@@ -224,10 +222,25 @@ fi
 ok "All prerequisites satisfied"
 fi
 
-# Validate the checked-in baseline before touching the target directory.
-if $CORE_ONLY; then
-    python3 "$SOURCE_DIR/scripts/check_opencode_context.py"
+# Validate the client version and checked-in baseline before touching the target.
+# OpenCode versions earlier than 2.2.3 do not recognize all safety-policy actions.
+if ! VERSION_TEXT="$(opencode --version 2>&1)"; then
+    fail "Cannot determine the installed OpenCode version"
+    exit 1
 fi
+if [[ "$VERSION_TEXT" =~ ([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+    MAJOR="${BASH_REMATCH[1]}"
+    MINOR="${BASH_REMATCH[2]}"
+    PATCH="${BASH_REMATCH[3]}"
+    if ! (( MAJOR > 2 || (MAJOR == 2 && (MINOR > 2 || (MINOR == 2 && PATCH >= 3))) )); then
+        fail "Review mode requires OpenCode 2.2.3 or newer; verify effective safety policies"
+        exit 1
+    fi
+else
+    fail "Unrecognized OpenCode version: $VERSION_TEXT"
+    exit 1
+fi
+python3 "$SOURCE_DIR/scripts/check_opencode_context.py"
 
 # ============================================
 # Step 2: Install product-specific files
@@ -337,22 +350,15 @@ else
         done
         mkdir -p "$INSTALL_DIR/engagements"
         ok "Shared files (skills, references, scripts, docker)"
-        if [ -f "$SOURCE_DIR/.env.example" ]; then
-            if [ -f "$INSTALL_DIR/.env" ]; then
-                ok ".env preserved"
-            else
-                cp "$SOURCE_DIR/.env.example" "$INSTALL_DIR/.env"
-                warn "Created $INSTALL_DIR/.env from template — update API keys before using passive recon tools"
-            fi
-        fi
-        info "Installing OpenCode files..."
-        cp -a "$SOURCE_DIR/.opencode" "$INSTALL_DIR/"
-        if $CORE_ONLY; then
-            info "Core-only: skipping tool-specific installation"
-        else
-            bash "$INSTALL_DIR/scripts/install_metasploit_mcp.sh" "$INSTALL_DIR"
-        fi
-        ok "OpenCode config (.opencode/)"
+        # Copy only the active review configuration and prompts. Legacy agent, command
+        # and plugin source files remain in the checkout, not the deployed runtime.
+        info "Installing review-only OpenCode files..."
+        mkdir -p "$INSTALL_DIR/.opencode/instructions" "$INSTALL_DIR/.opencode/prompts/agents"
+        cp "$OPENCODE_JSON" "$INSTALL_DIR/.opencode/opencode.json"
+        cp "$SOURCE_DIR/.opencode/instructions/EVIDENCE_REVIEW.md" "$INSTALL_DIR/.opencode/instructions/EVIDENCE_REVIEW.md"
+        cp "$TXT_DIR/evidence-reviewer.txt" "$INSTALL_DIR/.opencode/prompts/agents/evidence-reviewer.txt"
+        info "Review-only: skipping tool-specific installation"
+        ok "OpenCode review configuration (.opencode/)"
         # NO .claude/, NO .codex/, NO CLAUDE.md, NO AGENTS.md
         ;;
 
@@ -651,7 +657,7 @@ case "$PRODUCT" in
     echo "    cd $INSTALL_DIR && opencode"
     if $CORE_ONLY; then
         echo "    Review the effective configuration and permissions before starting OpenCode."
-        echo "    No active integrations were installed or verified."
+        echo "    Evidence review only: no active testing, exploit execution or tool setup."
     fi
     ;;
   claude)

@@ -6,7 +6,7 @@ The intended development layout for this baseline is OpenCode on macOS, Burp Sui
 
 The baseline retains V1 agent and permission fields alongside native V2 provider and policy fields. Before further migration or introducing a separately reviewed integration profile, verify the installed client version and effective permissions. See [OpenCode migration](https://opencode.ai/docs/migrate-v1/) and [MCP configuration](https://opencode.ai/docs/mcp-servers/).
 
-From a core-only runtime, verify the baseline:
+The current default installer is review-only; legacy agents and commands are not deployed. Follow the [human review and approval workflow](human-review-workflow.md). From a new review-only runtime, verify the baseline:
 
 ```bash
 opencode --version
@@ -38,7 +38,7 @@ docker info
 docker compose -f docker/docker-compose.yml build kali-redteam
 ```
 
-Use the correct path to your actual installed runtime. Core-only installation itself does not require or start Docker.
+Use the correct path to your actual installed runtime. Review-only installation itself does not require or start Docker. The assistant's execution lock applies regardless of whether the image is built; human manual lab activity is separate.
 
 Kali Linux packages `mcp-kali-server`, a general terminal command bridge. It is intentionally not installed or connected to this autonomous framework. The baseline denies the named `kali_*` namespace and does not expose a new network service. Use the existing container separately for reviewed, authorized manual work. A future integration requires an independently reviewed limited interface, isolation, and an explicit authorization and permission model; do not expose an unrestricted terminal bridge.
 

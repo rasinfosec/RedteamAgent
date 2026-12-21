@@ -17,20 +17,63 @@
       "action": "provider.use",
       "resource": "ollama",
       "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "skill.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode.provider.ollama",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "read:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "glob:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "grep:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "question:*",
+      "effect": "allow"
     }
   ],
-  "default_agent": "operator",
+  "default_agent": "evidence-reviewer",
   "instructions": [
-    ".opencode/instructions/INSTRUCTIONS.md"
+    ".opencode/instructions/EVIDENCE_REVIEW.md"
   ],
   "skills": {
     "paths": [
       "skills"
     ]
   },
-  "plugin": [
-    "./plugins"
-  ],
+  "plugin": [],
   "mcp": {
     "burp": {
       "type": "remote",
@@ -62,220 +105,25 @@
     "kali_*": false
   },
   "agent": {
-    "operator": {
-      "description": "Lead red team operator. Drives pentest methodology, coordinates the streaming case-pipeline, dispatches subagents.",
+    "evidence-reviewer": {
+      "description": "Evidence reviewer: analyze approved local evidence, explain findings and prepare human review requests without active testing.",
       "mode": "primary",
-      "prompt": "{file:prompts/agents/operator.txt}",
-      "read": true,
-      "write": true,
-      "edit": true,
-      "bash": true,
-      "glob": true,
-      "grep": true
-    },
-    "recon-specialist": {
-      "description": "Passive/active recon: fingerprinting, directory fuzzing, tech stack identification.",
-      "mode": "subagent",
-      "prompt": "{file:prompts/agents/recon-specialist.txt}",
+      "prompt": "{file:prompts/agents/evidence-reviewer.txt}",
       "read": true,
       "write": false,
       "edit": false,
-      "bash": true,
-      "glob": true,
-      "grep": false
-    },
-    "vulnerability-analyst": {
-      "description": "Analyzes scan results, identifies vulnerability patterns, prioritizes attack paths.",
-      "mode": "subagent",
-      "prompt": "{file:prompts/agents/vulnerability-analyst.txt}",
-      "read": true,
-      "write": false,
-      "edit": false,
-      "bash": true,
-      "glob": true,
-      "grep": true
-    },
-    "exploit-developer": {
-      "description": "Crafts and executes exploits: SQLi payloads, XSS chains, auth bypass techniques.",
-      "mode": "subagent",
-      "prompt": "{file:prompts/agents/exploit-developer.txt}",
-      "read": true,
-      "write": false,
-      "edit": false,
-      "bash": true,
-      "glob": true,
-      "grep": true,
-      "tools": {
-        "metasploit_*": true
-      }
-    },
-    "fuzzer": {
-      "description": "High-volume fuzzing with deep wordlists (500+ payloads). Picks up cases at stage=fuzz_pending escalated by vulnerability-analyst.",
-      "mode": "subagent",
-      "prompt": "{file:prompts/agents/fuzzer.txt}",
-      "read": true,
-      "write": false,
-      "edit": false,
-      "bash": true,
-      "glob": true,
-      "grep": true
-    },
-    "source-analyzer": {
-      "description": "Deep static analysis of HTML/JS/CSS to extract hidden routes, API endpoints, and secrets.",
-      "mode": "subagent",
-      "prompt": "{file:prompts/agents/source-analyzer.txt}",
-      "read": true,
-      "write": false,
-      "edit": false,
-      "bash": true,
-      "glob": true,
-      "grep": true
-    },
-    "report-writer": {
-      "description": "Generates structured engagement report from logs and findings.",
-      "mode": "subagent",
-      "prompt": "{file:prompts/agents/report-writer.txt}",
-      "read": true,
-      "write": true,
-      "edit": true,
       "bash": false,
       "glob": true,
       "grep": true
-    },
-    "osint-analyst": {
-      "description": "OSINT intelligence gathering \u2014 CVE/breach/DNS/social research from intel.md. Dispatched when intel_changed_check.sh writes .osint-respawn-required (idempotent high-water mark on intel.md filled rows).",
-      "mode": "subagent",
-      "prompt": "{file:prompts/agents/osint-analyst.txt}",
-      "read": true,
-      "write": false,
-      "edit": false,
-      "bash": true,
-      "glob": true,
-      "grep": true
     }
   },
-  "command": {
-    "engage": {
-      "description": "Start engagement (add --auto for fully autonomous mode)",
-      "template": "{file:commands/engage.md}\n\n$ARGUMENTS",
-      "agent": "operator",
-      "subtask": false
-    },
-    "autoengage": {
-      "description": "Shortcut for /engage --auto",
-      "template": "{file:commands/engage.md}\n\n--auto $ARGUMENTS",
-      "agent": "operator",
-      "subtask": false
-    },
-    "recon": {
-      "description": "Manual override: run reconnaissance phase",
-      "template": "{file:commands/recon.md}\n\n$ARGUMENTS",
-      "agent": "recon-specialist",
-      "subtask": true
-    },
-    "scan": {
-      "description": "Manual override: run active scanning phase",
-      "template": "{file:commands/scan.md}\n\n$ARGUMENTS",
-      "agent": "recon-specialist",
-      "subtask": true
-    },
-    "enumerate": {
-      "description": "Manual override: run enumeration phase",
-      "template": "{file:commands/enumerate.md}\n\n$ARGUMENTS",
-      "agent": "recon-specialist",
-      "subtask": true
-    },
-    "vuln-analyze": {
-      "description": "Manual override: run vulnerability analysis",
-      "template": "{file:commands/vuln-analyze.md}\n\n$ARGUMENTS",
-      "agent": "vulnerability-analyst",
-      "subtask": true
-    },
-    "exploit": {
-      "description": "Manual override: exploit a specific finding",
-      "template": "{file:commands/exploit.md}\n\n$ARGUMENTS",
-      "agent": "exploit-developer",
-      "subtask": true
-    },
-    "pivot": {
-      "description": "Force strategy change based on current findings",
-      "template": "{file:commands/pivot.md}\n\n$ARGUMENTS",
-      "agent": "operator",
-      "subtask": false
-    },
-    "status": {
-      "description": "Show engagement progress and findings summary",
-      "template": "{file:commands/status.md}\n\n$ARGUMENTS",
-      "agent": "operator",
-      "subtask": false
-    },
-    "report": {
-      "description": "Generate final engagement report",
-      "template": "{file:commands/report.md}\n\n$ARGUMENTS",
-      "agent": "report-writer",
-      "subtask": true
-    },
-    "proxy": {
-      "description": "Start or stop the mitmproxy interception proxy",
-      "template": "{file:commands/proxy.md}\n\n$ARGUMENTS",
-      "agent": "operator",
-      "subtask": false
-    },
-    "auth": {
-      "description": "Configure authentication credentials (cookies, headers)",
-      "template": "{file:commands/auth.md}\n\n$ARGUMENTS",
-      "agent": "operator",
-      "subtask": false
-    },
-    "queue": {
-      "description": "Show case queue statistics",
-      "template": "{file:commands/queue.md}\n\n$ARGUMENTS",
-      "agent": "operator",
-      "subtask": false
-    },
-    "stop": {
-      "description": "Stop all background engagement processes",
-      "template": "{file:commands/stop.md}\n\n$ARGUMENTS",
-      "agent": "operator",
-      "subtask": false
-    },
-    "confirm": {
-      "description": "Toggle auto/manual confirmation mode (default: auto)",
-      "template": "{file:commands/confirm.md}\n\n$ARGUMENTS",
-      "agent": "operator",
-      "subtask": false
-    },
-    "resume": {
-      "description": "Resume an interrupted engagement from where it left off",
-      "template": "{file:commands/resume.md}\n\n$ARGUMENTS",
-      "agent": "operator",
-      "subtask": false
-    },
-    "config": {
-      "description": "View or change runtime config (parallel, batch_size)",
-      "template": "{file:commands/config.md}\n\n$ARGUMENTS",
-      "agent": "operator",
-      "subtask": false
-    },
-    "subdomain": {
-      "description": "Enumerate subdomains for a target domain",
-      "template": "TARGET_DOMAIN: $ARGUMENTS\n\n{file:commands/subdomain.md}",
-      "agent": "recon-specialist",
-      "subtask": true
-    },
-    "osint": {
-      "description": "Run OSINT intelligence gathering on current engagement",
-      "template": "{file:commands/osint.md}\n\n$ARGUMENTS",
-      "agent": "osint-analyst",
-      "subtask": true
-    }
-  },
+  "command": {},
   "permission": {
     "Read": "allow",
     "Glob": "allow",
     "Grep": "allow",
     "skill": {
-      "*": "ask",
+      "*": "deny",
       "using-superpowers": "deny"
     }
   }

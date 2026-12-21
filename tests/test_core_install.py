@@ -34,7 +34,7 @@ class CoreInstallerTest(unittest.TestCase):
         forbidden = '#!/bin/sh\n: > "$BLOCKED_MARKER"\nexit 99\n'
         for name, content in {
             "docker": forbidden, "git": forbidden, "curl": forbidden,
-            "opencode": "#!/bin/sh\necho fixture-version\n",
+            "opencode": "#!/bin/sh\necho 2.6.6\n",
             "sqlite3": "#!/bin/sh\nexit 0\n",
         }.items():
             write(self.bin / name, content)
@@ -46,25 +46,91 @@ class CoreInstallerTest(unittest.TestCase):
         checker.parent.mkdir(parents=True)
         shutil.copy2(REPO / "agent/scripts/check_opencode_context.py", checker)
         write(self.agent / "scripts/install_metasploit_mcp.sh", forbidden)
-        write(self.agent / ".opencode/instructions/INSTRUCTIONS.md", "Synthetic global rules.\n")
-        write(self.agent / ".opencode/prompts/agents/operator.txt",
-              "Skill bodies and the reference index are not global instructions.\n")
-        write(self.agent / ".opencode/prompts/agents/helper.txt", "Synthetic helper.\n")
+        write(self.agent / ".opencode/instructions/EVIDENCE_REVIEW.md",
+              "An approved request does not enable active tools.\n")
+        write(self.agent / ".opencode/prompts/agents/evidence-reviewer.txt",
+              "Approval is a record for the human.\n")
+        write(self.agent / ".opencode/prompts/agents/operator.txt", "Historical fixture.\n")
+        write(self.agent / ".opencode/commands/legacy.md", "Historical fixture.\n")
+        write(self.agent / ".opencode/plugins/index.ts", "// Historical fixture.\n")
         write(self.agent / "skills/example/SKILL.md", "---\nname: example\ndescription: Fixture.\n---\n")
         write(self.agent / ".env.example", "EXAMPLE=fixture\n")
         self.config = self.agent / ".opencode/opencode.json"
         self.settings = {
             "providers": {"ollama": {"settings": {"baseURL": "http://127.0.0.1:11434/v1"}}},
-            "policies": [{"action": "provider.use", "resource": "*", "effect": "deny"},
-                         {"action": "provider.use", "resource": "ollama", "effect": "allow"}],
-            "instructions": [".opencode/instructions/INSTRUCTIONS.md"],
+            "policies": [
+                {
+                    "action": "provider.use",
+                    "resource": "*",
+                    "effect": "deny"
+                },
+                {
+                    "action": "provider.use",
+                    "resource": "ollama",
+                    "effect": "allow"
+                },
+                {
+                    "action": "mcp.use",
+                    "resource": "*",
+                    "effect": "deny"
+                },
+                {
+                    "action": "skill.use",
+                    "resource": "*",
+                    "effect": "deny"
+                },
+                {
+                    "action": "plugin.use",
+                    "resource": "*",
+                    "effect": "deny"
+                },
+                {
+                    "action": "plugin.use",
+                    "resource": "opencode.provider.ollama",
+                    "effect": "allow"
+                },
+                {
+                    "action": "tool.use",
+                    "resource": "*",
+                    "effect": "deny"
+                },
+                {
+                    "action": "tool.use",
+                    "resource": "read:*",
+                    "effect": "allow"
+                },
+                {
+                    "action": "tool.use",
+                    "resource": "glob:*",
+                    "effect": "allow"
+                },
+                {
+                    "action": "tool.use",
+                    "resource": "grep:*",
+                    "effect": "allow"
+                },
+                {
+                    "action": "tool.use",
+                    "resource": "question:*",
+                    "effect": "allow"
+                }
+            ],
+            "default_agent": "evidence-reviewer",
+            "instructions": [".opencode/instructions/EVIDENCE_REVIEW.md"],
             "skills": {"paths": ["skills"]},
-            "permission": {"skill": {"*": "ask", "using-superpowers": "deny"}},
+            "permission": {"skill": {"*": "deny", "using-superpowers": "deny"}},
+            "plugin": [],
+            "command": {},
             "mcp": {"fixture": {"enabled": False}, "burp": {
                 "type": "remote", "url": "http://127.0.0.1:9876/mcp",
                 "enabled": False, "oauth": False}},
             "tools": {"burp_*": False, "kali_*": False},
-            "agent": {"helper": {"mode": "subagent"}},
+            "agent": {"evidence-reviewer": {
+                "description": "Evidence reviewer: analyze approved local evidence, explain findings and prepare human review requests without active testing.",
+                "mode": "primary", "prompt": "{file:prompts/agents/evidence-reviewer.txt}",
+                "read": True, "write": False, "edit": False, "bash": False,
+                "glob": True, "grep": True,
+            }},
         }
         self.save_config()
         self.env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
@@ -105,6 +171,10 @@ class CoreInstallerTest(unittest.TestCase):
         self.assertTrue((self.target / ".opencode/opencode.json").is_file())
         self.assertTrue((self.target / "scripts/check_opencode_context.py").is_file())
         self.assertFalse((self.target / "AGENTS.md").exists())
+        self.assertFalse((self.target / ".opencode/plugins").exists())
+        self.assertFalse((self.target / ".opencode/commands").exists())
+        self.assertFalse((self.target / ".opencode/prompts/agents/operator.txt").exists())
+        self.assertTrue((self.target / ".opencode/prompts/agents/evidence-reviewer.txt").exists())
         retained = [".env", "auth.json", "engagements/fixture.txt", "opencode-state/fixture.txt"]
         for item in retained:
             path = self.target / item
@@ -119,7 +189,7 @@ class CoreInstallerTest(unittest.TestCase):
         self.save_config()
         self.assertNotEqual(self.run_installer("--core-only", "opencode", self.target).returncode, 0)
         self.assertFalse(self.target.exists())
-        self.settings["permission"]["skill"]["*"] = "ask"
+        self.settings["permission"]["skill"]["*"] = "deny"
         self.settings["mcp"]["fixture"]["enabled"] = True
         self.save_config()
         self.assertNotEqual(self.run_installer("--core-only", "opencode", self.target).returncode, 0)
@@ -173,7 +243,7 @@ class CoreInstallerTest(unittest.TestCase):
         self.assertFalse(self.target.exists())
 
     def test_missing_prompt_fails_dry_run(self):
-        (self.agent / ".opencode/prompts/agents/helper.txt").unlink()
+        (self.agent / ".opencode/prompts/agents/evidence-reviewer.txt").unlink()
         self.assertNotEqual(self.run_installer("--dry-run", "--core-only", "opencode",
                                               self.target).returncode, 0)
 
@@ -182,8 +252,37 @@ class CoreInstallerTest(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertTrue(self.config.exists())
 
+    def test_older_client_rejected_before_install(self):
+        (self.bin / "opencode").write_text("#!/bin/sh\necho 2.2.2\n", encoding="utf-8")
+        self.assertNotEqual(self.run_installer("opencode", self.target).returncode, 0)
+        self.assertFalse(self.target.exists())
+
+    def test_default_install_stays_review_only(self):
+        self.require_success(self.run_installer("opencode", self.target))
+        self.assertFalse((self.target / ".opencode/plugins").exists())
+        self.assertFalse((self.target / ".opencode/commands").exists())
+
+    def test_active_tool_policy_override_rejected(self):
+        self.settings["policies"].append(
+            {"action": "tool.use", "resource": "shell:*", "effect": "allow"})
+        self.save_config()
+        self.assertNotEqual(self.run_installer("opencode", self.target).returncode, 0)
+        self.assertFalse(self.target.exists())
+
+    def test_legacy_agent_or_command_rejected(self):
+        self.settings["agent"]["legacy"] = {"mode": "subagent"}
+        self.save_config()
+        self.assertNotEqual(self.run_installer("opencode", self.target).returncode, 0)
+        self.assertFalse(self.target.exists())
+        self.settings["agent"].pop("legacy")
+        self.settings["command"]["legacy"] = {"template": "fixture"}
+        self.save_config()
+        self.assertNotEqual(self.run_installer("opencode", self.target).returncode, 0)
+        self.assertFalse(self.target.exists())
+
     def test_invalid_option_combinations(self):
         for args in (("--core-only", "docker"), ("--core-only", "--force", "opencode"),
+                     ("claude",), ("codex",), ("docker",), ("--force", "opencode"),
                      ("--unsupported", "opencode")):
             self.assertEqual(self.run_installer(*args).returncode, 2)
         self.require_success(self.run_installer("--help"))

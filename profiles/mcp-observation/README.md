@@ -1,6 +1,6 @@
 # Local MCP observation profile (OpenCode V2)
 
-A separate, opt-in configuration for reviewing already-captured, synthetic Burp proxy history. It is not loaded by the project's core installation or its autonomous agents. Only the specifically named proxy-history read operation has an interactive approval exception. All other permissions are denied in this project profile; verify effective permissions, including any inherited settings, in the installed client.
+A separate, opt-in configuration for reviewing already-captured, synthetic Burp proxy history. It is not loaded by the project's core installation or its autonomous agents. Only the specifically named proxy-history read operation has an interactive approval exception. The profile also has a deny-by-default tool-use policy and an MCP policy limited to the loopback observation server. All other tool actions are denied in this project profile; verify effective permissions, including any inherited settings, in the installed client. An approval does not authorize active HTTP testing or exploit execution. See the [human review workflow](../../docs/human-review-workflow.md).
 
 1. Open a new synthetic project in the PortSwigger MCP Server extension. Confirm the installed extension supports the Streamable HTTP loopback endpoint shown in this profile. If the extension only supports another transport, stop and review compatibility first.
 2. Keep the extension's approval prompts enabled and configuration editing off. Do not expose it beyond the MacBook.
