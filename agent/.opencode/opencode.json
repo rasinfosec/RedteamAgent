@@ -5,6 +5,15 @@
     "ollama": {
       "settings": {
         "baseURL": "http://127.0.0.1:11434/v1"
+      },
+      "models": {
+        "qwen4:35b-a3b-q4_K_M": {
+          "limit": {
+            "context": 64000,
+            "input": 44000,
+            "output": 16000
+          }
+        }
       }
     }
   },
