@@ -17,6 +17,7 @@
 </p>
 
 ---
+Forked from: https://github.com/NeoTheCapt/RedteamAgent
 
 An autonomous red team simulation agent that works with **Claude Code**, **OpenCode**, and **Codex**. It transforms any workspace into a full penetration testing environment for CTF/lab targets — featuring **8 AI agents**, **containerized Kali tools**, a **streaming case collection pipeline**, and **79 security reference files**.
 
