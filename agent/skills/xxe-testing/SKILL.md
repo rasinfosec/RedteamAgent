@@ -1,6 +1,6 @@
 ---
 name: xxe-testing
-description: XML external entity injection for file read, SSRF, and DoS
+description: XML external entity injection for file read, SSRF, and DoS risk review
 origin: RedteamOpencode
 ---
 
@@ -71,14 +71,9 @@ origin: RedteamOpencode
 
 ### 5. Denial of Service
 
-- [ ] Billion Laughs:
-      ```xml
-      <!ENTITY lol "lol">
-      <!ENTITY lol2 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">
-      <!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">
-      ```
-- [ ] Recursive entity expansion
-- [ ] External entity pointing to `/dev/random` or large file
+- Analysis only: assess existing evidence and parser configuration for resource-exhaustion risks.
+- Do not create or send payloads intended to exhaust parser memory, CPU, or other resources, or test a service-failure threshold.
+- If further validation may disrupt availability, stop and report the risk to the human for direct review. Record potential impact as unverified instead of forcing a failure.
 
 ### 6. Bypass Techniques
 

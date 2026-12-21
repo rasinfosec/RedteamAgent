@@ -1,6 +1,6 @@
 ---
 name: graphql-testing
-description: GraphQL security testing — introspection, injection, auth bypass, DoS
+description: GraphQL security testing — introspection, injection, auth bypass, DoS risk review
 origin: RedteamOpencode
 ---
 
@@ -68,30 +68,20 @@ origin: RedteamOpencode
 
 ### 6. Denial of Service
 
-- [ ] Deeply nested queries:
-      ```graphql
-      { user { friends { friends { friends { friends { name } } } } } }
-      ```
-- [ ] Circular relationships: exploit to consume server resources
-- [ ] Batch queries: send array of queries `[{query:...},{query:...},...]`
-- [ ] Alias-based amplification:
-      ```graphql
-      { a: user(id:1){name} b: user(id:2){name} ... z: user(id:26){name} }
-      ```
-- [ ] Test depth limit, complexity limit, rate limit
+- Analysis only: assess existing evidence or configuration for missing depth, complexity, and request limits.
+- Do not generate or send resource-exhaustion or availability-disruption tests, seek a failure threshold, or retry on service degradation.
+- If validation would require potentially disruptive traffic, pause and report the risk for direct human review. Record unverified impact as unverified.
 
 ### 7. Batched Query Attacks
 
-- [ ] Brute-force via batching: send 1000 login mutations in one request
-- [ ] OTP bypass: batch OTP verification attempts
-- [ ] Rate limit bypass: single HTTP request with multiple operations
+- Review existing batch traffic or configuration for missing authorization and request-count limits.
+- Do not bypass resource limits, increase workload to cause degradation, or submit batches with uncertain or harmful side effects. If further validation could affect availability or real data, pause for human review of a bounded non-destructive alternative.
 
 ### 8. Mutation Abuse
 
-- [ ] Mass assignment: include extra fields in mutation input
-- [ ] Test all mutations without auth
-- [ ] Modify other users' data via mutations
-- [ ] Delete/destructive mutations access control
+- Review mutation authorization, mass assignment, and ownership controls from existing evidence.
+- Do not change or delete another user's or real customer data, make irreversible modifications, or trigger financial or operational side effects.
+- If demonstrating the issue requires a state change, pause and explain the expected effects and proposed non-destructive alternative to the human. Use only designated test data for specifically reviewed reversible actions; defer genuinely damaging actions to direct human handling.
 
 ## What to Record
 
@@ -99,6 +89,6 @@ origin: RedteamOpencode
 - Schema dump or partial schema (sanitized)
 - Queries/mutations with broken access control
 - Injection payload and result
-- DoS threshold (depth/complexity before failure)
+- Existing evidence of missing resource limits or potential DoS impact (do not seek a service-failure threshold)
 - Severity based on impact (data leak, RCE, DoS)
 - Remediation: disable introspection in prod, enforce depth/complexity limits, field-level authz

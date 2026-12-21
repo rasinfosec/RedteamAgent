@@ -69,6 +69,8 @@ origin: RedteamOpencode
 
 ### 6. Message Manipulation
 
+- Safety: before any message that could modify real user data, produce an irreversible state change, or affect other sessions, pause and request human risk review. Do not send damaging messages; prefer evidence already captured or a specifically reviewed non-destructive alternative.
+
 - [ ] Modify message content in transit (Burp intercept)
 - [ ] Replay previous messages — check for nonce/sequence validation
 - [ ] Send out-of-order messages
@@ -77,11 +79,9 @@ origin: RedteamOpencode
 
 ### 7. Denial of Service
 
-- [ ] Open many concurrent connections — test connection limits
-- [ ] Send rapid messages — test rate limiting
-- [ ] Send extremely large messages — test size limits
-- [ ] Send ping floods
-- [ ] Keep connections idle — test timeout enforcement
+- Analysis only: assess existing traffic or configuration for insufficient connection, message and resource limits.
+- Do not generate traffic intended to exhaust connections or resources, deliberately disrupt service, or seek a failure threshold.
+- Stop affected testing upon unexpected latency, rate limiting, errors, or degradation; report the risk to the human and do not retry automatically. Record unverified availability impact as unverified.
 
 ### 8. Data Exposure
 
