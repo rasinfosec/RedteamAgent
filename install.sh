@@ -104,6 +104,28 @@ warn() { echo -e "  ${YELLOW}[WARN]${NC} $1"; }
 info() { echo -e "  ${BLUE}[INFO]${NC} $1"; }
 
 ERRORS=0
+NATIVE_DOCKER_PLATFORM=""
+OPTIONAL_MSF_SUPPORTED=false
+
+# Normalize the Docker daemon's Linux CPU architecture, not the macOS client CPU.
+normalize_docker_platform() {
+    case "$1" in
+        linux/aarch64|linux/arm64|linux/arm64/v8) printf '%s\n' linux/arm64 ;;
+        linux/x86_64|linux/amd64) printf '%s\n' linux/amd64 ;;
+        *) return 1 ;;
+    esac
+}
+
+native_image_exists() {
+    local image_platform
+    if ! image_platform="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$1" 2>/dev/null)"; then
+        return 1
+    fi
+    if ! image_platform="$(normalize_docker_platform "$image_platform")"; then
+        return 1
+    fi
+    [ "$image_platform" = "$NATIVE_DOCKER_PLATFORM" ]
+}
 
 run_build() {
     "$@"
@@ -222,6 +244,39 @@ if [ $ERRORS -gt 0 ]; then
     exit 1
 fi
 ok "All prerequisites satisfied"
+fi
+
+# Select the native Docker platform before copying files or building images.
+# Core-only and dry-run installs must not perform image work.
+if ! $CORE_ONLY && ! $DRY_RUN; then
+    if [ "$SKIP_DOCKER_IMAGE_CHECKS" = "1" ]; then
+        # The all-in-one build sets this flag inside its container. There may
+        # be no Docker daemon there; use the runtime CPU for optional setup only.
+        NATIVE_DOCKER_PLATFORM="$(normalize_docker_platform "linux/$(uname -m)" || true)"
+        info "Docker image checks skipped; optional setup uses runtime CPU compatibility"
+    else
+        if ! daemon_platform="$(docker info --format '{{.OSType}}/{{.Architecture}}' 2>/dev/null)" || \
+           ! NATIVE_DOCKER_PLATFORM="$(normalize_docker_platform "$daemon_platform")"; then
+            fail "Could not determine a supported Linux Docker daemon architecture (ARM64 or AMD64)."
+            exit 1
+        fi
+        if [ -n "${DOCKER_DEFAULT_PLATFORM:-}" ]; then
+            if ! requested_platform="$(normalize_docker_platform "$DOCKER_DEFAULT_PLATFORM")" || \
+               [ "$requested_platform" != "$NATIVE_DOCKER_PLATFORM" ]; then
+                fail "DOCKER_DEFAULT_PLATFORM conflicts with native Docker platform $NATIVE_DOCKER_PLATFORM."
+                fail "Review or clear the override before installing; mixed-architecture builds are not automatic."
+                exit 1
+            fi
+        fi
+        # Per-process only: do not change the user's shell or Docker Desktop settings.
+        export DOCKER_DEFAULT_PLATFORM="$NATIVE_DOCKER_PLATFORM"
+        info "Native Docker platform: $NATIVE_DOCKER_PLATFORM"
+    fi
+    if [ "$NATIVE_DOCKER_PLATFORM" = "linux/amd64" ]; then
+        OPTIONAL_MSF_SUPPORTED=true
+    elif [ "$PRODUCT" = "opencode" ]; then
+        warn "Optional Metasploit image is AMD64-only; skipping optional image and MCP setup on this architecture."
+    fi
 fi
 
 # Validate the checked-in baseline before touching the target directory.
@@ -349,8 +404,10 @@ else
         cp -a "$SOURCE_DIR/.opencode" "$INSTALL_DIR/"
         if $CORE_ONLY; then
             info "Core-only: skipping tool-specific installation"
-        else
+        elif $OPTIONAL_MSF_SUPPORTED; then
             bash "$INSTALL_DIR/scripts/install_metasploit_mcp.sh" "$INSTALL_DIR"
+        else
+            info "Skipping optional AMD64-only Metasploit MCP setup"
         fi
         ok "OpenCode config (.opencode/)"
         # NO .claude/, NO .codex/, NO CLAUDE.md, NO AGENTS.md
@@ -475,7 +532,7 @@ else
             else
                 fail "Failed to build redteam-allinone"; ERRORS=$((ERRORS + 1))
             fi
-        elif docker image inspect redteam-allinone:latest >/dev/null 2>&1; then
+        elif native_image_exists redteam-allinone:latest; then
             ok "redteam-allinone (already exists)"
         else
             info "Building redteam-allinone (this may take several minutes)..."
@@ -494,7 +551,7 @@ else
         else
             fail "Failed to pull Katana"; ERRORS=$((ERRORS + 1))
         fi
-    elif docker image inspect projectdiscovery/katana:latest >/dev/null 2>&1; then
+    elif native_image_exists projectdiscovery/katana:latest; then
         ok "Katana image (already exists)"
     else
         info "Pulling projectdiscovery/katana:latest..."
@@ -512,7 +569,7 @@ else
         else
             cd ..; fail "Failed to build kali-redteam"; ERRORS=$((ERRORS + 1))
         fi
-    elif docker image inspect kali-redteam:latest >/dev/null 2>&1; then
+    elif native_image_exists kali-redteam:latest; then
         ok "kali-redteam (already exists)"
     else
         info "Building kali-redteam (this may take several minutes)..."
@@ -530,7 +587,7 @@ else
         else
             cd ..; fail "Failed to build redteam-proxy"; ERRORS=$((ERRORS + 1))
         fi
-    elif docker image inspect redteam-proxy:latest >/dev/null 2>&1; then
+    elif native_image_exists redteam-proxy:latest; then
         ok "redteam-proxy (already exists)"
     else
         info "Building redteam-proxy..."
@@ -541,7 +598,7 @@ else
         fi
     fi
 
-    if [ "$PRODUCT" = "opencode" ]; then
+    if [ "$PRODUCT" = "opencode" ] && $OPTIONAL_MSF_SUPPORTED; then
         if $FORCE_REBUILD; then
             info "Force rebuilding redteam-metasploit..."
             if cd docker && run_build docker compose build --no-cache metasploit; then
@@ -549,7 +606,7 @@ else
             else
                 cd ..; fail "Failed to build redteam-metasploit"; ERRORS=$((ERRORS + 1))
             fi
-        elif docker image inspect redteam-metasploit:latest >/dev/null 2>&1; then
+        elif native_image_exists redteam-metasploit:latest; then
             ok "redteam-metasploit (already exists)"
         else
             info "Building redteam-metasploit..."
@@ -586,7 +643,8 @@ else
     echo ""
 
     if [ "$PRODUCT" = "docker" ]; then
-        if docker run --rm redteam-allinone:latest opencode --version >/dev/null 2>&1; then
+        if native_image_exists redteam-allinone:latest &&
+           docker run --rm redteam-allinone:latest opencode --version >/dev/null 2>&1; then
             ok "redteam-allinone runtime verified"
         else
             fail "redteam-allinone runtime verification failed"
@@ -594,25 +652,34 @@ else
         fi
     else
         source scripts/lib/container.sh 2>/dev/null
-        if check_images; then
-            if [ "$PRODUCT" = "opencode" ] && docker image inspect redteam-metasploit:latest >/dev/null 2>&1; then
-                ok "All 4 images verified"
-            else
-                ok "All 3 images verified"
-            fi
-        else
+        if ! check_images; then
             fail "Image verification failed"
             exit 1
         fi
+        for image in kali-redteam:latest redteam-proxy:latest projectdiscovery/katana:latest; do
+            if ! native_image_exists "$image"; then
+                fail "Image $image is missing or is not $NATIVE_DOCKER_PLATFORM"
+                exit 1
+            fi
+        done
+        if [ "$PRODUCT" = "opencode" ] && $OPTIONAL_MSF_SUPPORTED; then
+            if ! native_image_exists redteam-metasploit:latest; then
+                fail "Optional image redteam-metasploit:latest is missing or not native AMD64"
+                exit 1
+            fi
+            ok "All 4 images verified ($NATIVE_DOCKER_PLATFORM)"
+        else
+            ok "All 3 core images verified ($NATIVE_DOCKER_PLATFORM)"
+        fi
 
-        mkdir -p /tmp/redteam-test
-        export ENGAGEMENT_DIR="/tmp/redteam-test"
+        SMOKE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/redteam-test.XXXXXXXX")"
+        export ENGAGEMENT_DIR="$SMOKE_DIR"
         if run_tool echo "ok" >/dev/null 2>&1; then
             ok "run_tool: container execution works"
         else
             fail "run_tool failed"; ERRORS=$((ERRORS + 1))
         fi
-        rm -rf /tmp/redteam-test
+        rm -rf -- "$SMOKE_DIR"
     fi
 fi
 

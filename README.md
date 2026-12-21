@@ -379,6 +379,10 @@ mkdir agent/skills/my-skill
 # Do not add skill bodies to global instructions.
 ```
 
+### Apple Silicon Docker installation
+
+The standard installer selects the Docker daemon's native Linux platform (ARM64 or AMD64) and checks cached and final image architectures. On Apple Silicon it skips the optional AMD64-only Metasploit image and MCP setup; it does not force AMD64 emulation. See the [MacBook architecture guide](docs/local-macbook.md#apple-silicon-and-intel-docker-architecture). This does not change the OpenCode model or tool permissions.
+
 ### Core-only OpenCode installation
 
 For a fresh, separate runtime without Docker or tool-specific installation, use:

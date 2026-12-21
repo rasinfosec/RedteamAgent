@@ -71,6 +71,7 @@ class CoreInstallerTest(unittest.TestCase):
                         BLOCKED_MARKER=str(self.blocked), REDTEAM_SKIP_PREREQ_CHECKS="0",
                         REDTEAM_SKIP_DOCKER_IMAGE_CHECKS="0")
         self.env.pop("REDTEAM_REF", None)
+        self.env.pop("DOCKER_DEFAULT_PLATFORM", None)
 
     def save_config(self):
         self.config.write_text(json.dumps(self.settings), encoding="utf-8")
@@ -181,6 +182,126 @@ class CoreInstallerTest(unittest.TestCase):
         result = self.run_installer("--core-only", "opencode", self.source)
         self.assertNotEqual(result.returncode, 0)
         self.assertTrue(self.config.exists())
+
+    def configure_fake_docker(self, architecture, images=None):
+        # Simulate only build metadata and installer bookkeeping; never run Docker.
+        self.calls = self.root / "docker-calls.jsonl"
+        self.images = self.root / "images.json"
+        self.optional_setup = self.root / "optional-setup"
+        self.images.write_text(json.dumps(images or {}))
+        docker = self.bin / "docker"
+        docker.write_text(r"""#!/usr/bin/env python3
+import json, os, sys
+from pathlib import Path
+args = sys.argv[1:]
+calls = Path(os.environ["FAKE_DOCKER_CALLS"])
+images = Path(os.environ["FAKE_DOCKER_IMAGES"])
+with calls.open("a") as fp:
+    fp.write(json.dumps(args) + "\n")
+arch = os.environ["FAKE_DOCKER_ARCH"]
+state = json.loads(images.read_text())
+if args == ["--version"]:
+    print("Docker fixture")
+elif args == ["info"]:
+    print("Docker daemon fixture")
+elif args == ["info", "--format", "{{.OSType}}/{{.Architecture}}"]:
+    print("linux/" + arch)
+elif args[:2] == ["image", "inspect"]:
+    if args[-1] not in state:
+        sys.exit(1)
+    if "--format" in args:
+        print(state[args[-1]])
+elif args[0] == "pull":
+    state[args[-1]] = os.environ.get("FAKE_BUILD_PLATFORM", os.environ["DOCKER_DEFAULT_PLATFORM"])
+    images.write_text(json.dumps(state))
+elif args[:2] == ["compose", "build"]:
+    tags = {"kali-redteam": "kali-redteam:latest", "mitmproxy": "redteam-proxy:latest",
+            "metasploit": "redteam-metasploit:latest"}
+    state[tags[args[-1]]] = os.environ.get("FAKE_BUILD_PLATFORM", os.environ["DOCKER_DEFAULT_PLATFORM"])
+    images.write_text(json.dumps(state))
+else:
+    Path(os.environ["BLOCKED_MARKER"]).touch()
+    sys.exit(99)
+""", encoding="utf-8")
+        docker.chmod(0o755)
+        (self.agent / "docker").mkdir()
+        (self.agent / "scripts/lib").mkdir()
+        (self.agent / "scripts/lib/container.sh").write_text(
+            'check_images() { return 0; }\nrun_tool() { [ "$*" = "echo ok" ]; }\n')
+        (self.agent / "scripts/install_metasploit_mcp.sh").write_text(
+            '#!/bin/sh\n: > "$FAKE_OPTIONAL_SETUP"\n')
+        self.env.update(FAKE_DOCKER_CALLS=str(self.calls), FAKE_DOCKER_IMAGES=str(self.images),
+                        FAKE_DOCKER_ARCH=architecture, FAKE_OPTIONAL_SETUP=str(self.optional_setup))
+
+    def docker_calls(self):
+        return [json.loads(line) for line in self.calls.read_text().splitlines()]
+
+    def test_arm64_builds_native_core_and_skips_optional_amd64_setup(self):
+        self.configure_fake_docker("aarch64")
+        result = self.run_installer("opencode", self.target)
+        self.require_success(result)
+        images = json.loads(self.images.read_text())
+        self.assertEqual(images, {"projectdiscovery/katana:latest": "linux/arm64",
+                                  "kali-redteam:latest": "linux/arm64",
+                                  "redteam-proxy:latest": "linux/arm64"})
+        self.assertFalse(self.optional_setup.exists())
+        self.assertFalse(any("metasploit" in args for args in self.docker_calls()))
+        self.assertIn("All 3 core images verified (linux/arm64)", result.stdout)
+
+    def test_arm64_rebuilds_cached_non_native_image(self):
+        self.configure_fake_docker("arm64", {
+            "projectdiscovery/katana:latest": "linux/arm64",
+            "kali-redteam:latest": "linux/amd64",
+            "redteam-proxy:latest": "linux/arm64",
+            "redteam-metasploit:latest": "linux/amd64"})
+        self.require_success(self.run_installer("opencode", self.target))
+        self.assertIn(["compose", "build", "kali-redteam"], self.docker_calls())
+        self.assertFalse(any("metasploit" in args for args in self.docker_calls()))
+        self.assertEqual(json.loads(self.images.read_text())["kali-redteam:latest"], "linux/arm64")
+        self.assertFalse(self.optional_setup.exists())
+
+    def test_force_rebuild_arm64_still_skips_optional_msf(self):
+        self.configure_fake_docker("aarch64")
+        self.require_success(self.run_installer("--force", "opencode", self.target))
+        self.assertIn(["compose", "build", "--no-cache", "kali-redteam"], self.docker_calls())
+        self.assertFalse(any("metasploit" in args for args in self.docker_calls()))
+        self.assertFalse(self.optional_setup.exists())
+
+    def test_amd64_keeps_existing_native_optional_behavior(self):
+        self.configure_fake_docker("x86_64", {
+            "projectdiscovery/katana:latest": "linux/amd64",
+            "kali-redteam:latest": "linux/amd64",
+            "redteam-proxy:latest": "linux/amd64",
+            "redteam-metasploit:latest": "linux/amd64"})
+        result = self.run_installer("opencode", self.target)
+        self.require_success(result)
+        self.assertTrue(self.optional_setup.exists())
+        self.assertFalse(any(args[:2] == ["compose", "build"] for args in self.docker_calls()))
+        self.assertIn("All 4 images verified (linux/amd64)", result.stdout)
+
+    def test_conflicting_default_platform_rejected_before_install(self):
+        self.configure_fake_docker("aarch64")
+        self.env["DOCKER_DEFAULT_PLATFORM"] = "linux/amd64"
+        result = self.run_installer("opencode", self.target)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("DOCKER_DEFAULT_PLATFORM conflicts", result.stdout + result.stderr)
+        self.assertFalse(self.target.exists())
+        self.assertFalse(self.optional_setup.exists())
+        self.assertFalse(any(args[:2] == ["compose", "build"] for args in self.docker_calls()))
+
+    def test_verification_rejects_wrong_architecture_even_after_successful_build(self):
+        self.configure_fake_docker("arm64")
+        self.env["FAKE_BUILD_PLATFORM"] = "linux/amd64"
+        result = self.run_installer("opencode", self.target)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing or is not linux/arm64", result.stdout + result.stderr)
+        self.assertFalse(self.optional_setup.exists())
+
+    def test_unsupported_docker_architecture_rejected(self):
+        self.configure_fake_docker("riscv64")
+        result = self.run_installer("opencode", self.target)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse(self.target.exists())
 
     def test_invalid_option_combinations(self):
         for args in (("--core-only", "docker"), ("--core-only", "--force", "opencode"),

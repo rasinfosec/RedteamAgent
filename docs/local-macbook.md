@@ -26,6 +26,21 @@ A separate [V2 MCP observation profile](../profiles/mcp-observation/README.md) i
 
 Reference: [PortSwigger MCP Server extension](https://github.com/PortSwigger/mcp-server).
 
+## Apple Silicon and Intel Docker architecture
+
+The standard installer queries the Docker daemon's Linux architecture (ARM64 or AMD64), selects that native platform for its own build and pull commands, and verifies the cached and final image architecture. It does not force all images to AMD64 or change Docker Desktop's settings. If a pre-existing `DOCKER_DEFAULT_PLATFORM` conflicts with the daemon architecture, installation stops before replacing runtime files.
+
+On Apple Silicon, the Kali, proxy and Katana images are intended to be native ARM64. The current optional Metasploit base image is AMD64-only, so the installer skips its image build and optional MCP setup on ARM64 rather than running it under emulation or failing the core installation. On AMD64 the previous installer behavior is preserved. The original Metasploit source files remain in the repository; no MCP permission or agent configuration is changed by this architecture update.
+
+Check the Docker daemon and local image architecture without starting any testing service:
+
+```bash
+docker info --format '{{.OSType}}/{{.Architecture}}'
+docker image inspect kali-redteam:latest --format '{{.Os}}/{{.Architecture}}'
+```
+
+On Apple Silicon, expect `linux/arm64` (the daemon may report `linux/aarch64`). A cached non-native tag is not reused as a valid native image; it is rebuilt or pulled according to the existing installer flow. Registry tags and package availability can change, and a full ARM64 image build must still be verified on a real MacBook.
+
 ## Kali Docker
 
 The existing `agent/docker/kali-redteam/Dockerfile` is the source for the Kali image. It does not contain an MCP server; the existing Docker Compose definition builds the image without publishing a Kali MCP port.

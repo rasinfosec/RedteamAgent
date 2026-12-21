@@ -34,8 +34,17 @@ class ObservationProfileTest(unittest.TestCase):
                     {"action": "provider.use", "resource": "*", "effect": "deny"},
                     {"action": "provider.use", "resource": "ollama", "effect": "allow"},
                 ])
-                self.assertNotIn("model", config)
-                self.assertNotIn("small_model", config)
+                # The local core can select an explicitly installed Ollama model.
+                # The separate observation profile still leaves selection unset.
+                if path == "profiles/mcp-observation/opencode.json":
+                    self.assertNotIn("model", config)
+                    self.assertNotIn("small_model", config)
+                else:
+                    for key in ("model", "small_model"):
+                        if key in config:
+                            self.assertIsInstance(config[key], str)
+                            self.assertTrue(config[key].startswith("ollama/"))
+                            self.assertGreater(len(config[key]), len("ollama/"))
 
     def test_core_profile_unchanged_and_disconnected(self):
         config = json.loads((ROOT / "agent/.opencode/opencode.json").read_text())
