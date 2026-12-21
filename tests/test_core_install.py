@@ -57,7 +57,10 @@ class CoreInstallerTest(unittest.TestCase):
             "instructions": [".opencode/instructions/INSTRUCTIONS.md"],
             "skills": {"paths": ["skills"]},
             "permission": {"skill": {"*": "ask", "using-superpowers": "deny"}},
-            "mcp": {"fixture": {"enabled": False}},
+            "mcp": {"fixture": {"enabled": False}, "burp": {
+                "type": "remote", "url": "http://127.0.0.1:9876/mcp",
+                "enabled": False, "oauth": False}},
+            "tools": {"burp_*": False, "kali_*": False},
             "agent": {"helper": {"mode": "subagent"}},
         }
         self.save_config()
@@ -115,6 +118,27 @@ class CoreInstallerTest(unittest.TestCase):
         self.assertFalse(self.target.exists())
         self.settings["permission"]["skill"]["*"] = "ask"
         self.settings["mcp"]["fixture"]["enabled"] = True
+        self.save_config()
+        self.assertNotEqual(self.run_installer("--core-only", "opencode", self.target).returncode, 0)
+        self.assertFalse(self.target.exists())
+
+    def test_burp_descriptor_rejects_non_loopback_endpoint(self):
+        self.settings["mcp"]["burp"]["url"] = "http://192.0.2.1:9876/mcp"
+        self.save_config()
+        self.assertNotEqual(self.run_installer("--core-only", "opencode", self.target).returncode, 0)
+        self.assertFalse(self.target.exists())
+
+    def test_burp_or_kali_tool_allow_rejected_before_install(self):
+        for key in ("burp_*", "kali_*"):
+            with self.subTest(key=key):
+                self.settings["tools"][key] = True
+                self.save_config()
+                self.assertNotEqual(self.run_installer("--core-only", "opencode", self.target).returncode, 0)
+                self.assertFalse(self.target.exists())
+                self.settings["tools"][key] = False
+
+    def test_kali_command_bridge_not_in_baseline(self):
+        self.settings["mcp"]["kali"] = {"enabled": False}
         self.save_config()
         self.assertNotEqual(self.run_installer("--core-only", "opencode", self.target).returncode, 0)
         self.assertFalse(self.target.exists())

@@ -15,6 +15,12 @@
     "./plugins"
   ],
   "mcp": {
+    "burp": {
+      "type": "remote",
+      "url": "http://127.0.0.1:9876/mcp",
+      "enabled": false,
+      "oauth": false
+    },
     "metasploit": {
       "type": "local",
       "command": [
@@ -34,7 +40,9 @@
     }
   },
   "tools": {
-    "metasploit_*": false
+    "metasploit_*": false,
+    "burp_*": false,
+    "kali_*": false
   },
   "agent": {
     "operator": {

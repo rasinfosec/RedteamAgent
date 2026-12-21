@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import sys
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / ".opencode" / "opencode.json"
@@ -27,8 +28,28 @@ def main():
     permission = config.get("permission", {}).get("skill", {})
     require(permission.get("*") == "ask", "skill loading must require approval")
     require(permission.get("using-superpowers") == "deny", "existing deny rule was removed")
-    require(all(server.get("enabled") is False for server in config.get("mcp", {}).values()),
-            "the checked-in baseline must not enable an MCP server")
+    servers = config.get("mcp", {})
+    require(isinstance(servers, dict) and
+            all(isinstance(server, dict) and server.get("enabled") is False
+                for server in servers.values()),
+            "the checked-in V1 baseline must not enable an MCP server")
+    burp = servers.get("burp", {})
+    require(burp.get("type") == "remote", "the dormant Burp descriptor is missing")
+    require(isinstance(burp.get("url"), str), "the dormant Burp endpoint must be a string")
+    try:
+        url = urlsplit(burp.get("url", ""))
+        port = url.port
+    except (TypeError, ValueError):
+        raise SystemExit("FAIL: invalid dormant Burp endpoint")
+    require(url.scheme in ("http", "https") and url.hostname in ("127.0.0.1", "::1")
+            and port is not None and not url.username and not url.password
+            and not url.query and not url.fragment,
+            "the dormant Burp descriptor must use an explicit loopback endpoint without credentials")
+    require("kali" not in servers, "do not add an unrestricted Kali command bridge to the baseline")
+    tools = config.get("tools", {})
+    require(isinstance(tools, dict) and
+            tools.get("burp_*") is False and tools.get("kali_*") is False,
+            "the baseline must retain the Burp and Kali tool-deny entries")
 
     global_path = ROOT / GLOBAL_RULES
     require(global_path.is_file(), "the global rules file is missing")
@@ -51,7 +72,8 @@ def main():
 
     print(f"PASS: one explicit global instructions file ({global_path.stat().st_size:,} bytes)")
     print(f"PASS: {len(skill_files)} skill files are not explicitly preloaded")
-    print("PASS: baseline MCP servers disabled; skill approval and deny rules present")
+    print("PASS: baseline MCP servers disabled; Burp loopback descriptor and tool-deny entries verified")
+    print("PASS: skill approval and deny rules present")
     print("Static project configuration only. Check effective client permissions and context"
           " on the installed OpenCode version before use.")
     return 0

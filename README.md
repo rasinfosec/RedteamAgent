@@ -391,11 +391,11 @@ python3 ~/redteam-core/scripts/check_opencode_context.py
 
 Core-only copies the existing runtime files, documents and configuration, but skips Docker checks, image builds, tool-specific installation and Docker smoke tests. It is a configuration validation baseline, not a complete or verified testing environment. Ordinary installations keep their existing dependency behavior. Do not enable tool integrations until permissions and scope have been reviewed.
 
-Use a fresh target directory; upgrades replace the installed runtime configuration. Keep provider credentials and engagement information out of the public fork. See [local and remote model validation](docs/local-inference.md).
+Use a fresh target directory; upgrades replace the installed runtime configuration. Keep provider credentials and engagement information out of the public fork. See [local and remote model validation](docs/local-inference.md) and [MacBook local integration preparation](docs/local-macbook.md).
 
 ### Lightweight inference configuration (OpenCode V1)
 
-The repository tracks one explicit global instruction file: `.opencode/instructions/INSTRUCTIONS.md`. Skill bodies and the reference index are no longer listed in the global instructions. Local skill discovery exposes metadata and requires approval before loading skills; explicit deny rules still apply. Existing Metasploit MCP is disabled in the checked-in configuration. No additional MCP server is enabled.
+The repository tracks one explicit global instruction file: `.opencode/instructions/INSTRUCTIONS.md`. Skill bodies and the reference index are no longer listed in the global instructions. Local skill discovery exposes metadata and requires approval before loading skills; explicit deny rules still apply. Existing Metasploit MCP and the dormant loopback Burp descriptor are disabled in the checked-in configuration. The named Burp and Kali tool namespaces are denied in the baseline, and no Kali command bridge is configured. No additional MCP server is enabled.
 
 Install from a checkout of this fork to a separate runtime directory. The standalone installer defaults to `rasinfosec/RedteamAgent` on `master`; set `REDTEAM_REF` to a reviewed fork ref when downloading a different revision. While testing an unmerged feature branch, use its local checkout instead of the master installation URL.
 
