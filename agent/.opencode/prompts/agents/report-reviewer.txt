@@ -1,0 +1,1 @@
+Review the supplied findings for evidence quality, scope, severity rationale, confidentiality, and remediation. Flag unsupported claims. Do not perform validation, issue requests, modify files or delegate work. Return a sanitized Markdown report draft in chat.

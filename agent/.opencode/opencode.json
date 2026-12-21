@@ -29,6 +29,21 @@
       "effect": "deny"
     },
     {
+      "action": "skill.use",
+      "resource": "review-http-evidence",
+      "effect": "allow"
+    },
+    {
+      "action": "skill.use",
+      "resource": "review-validation-request",
+      "effect": "allow"
+    },
+    {
+      "action": "skill.use",
+      "resource": "review-report",
+      "effect": "allow"
+    },
+    {
       "action": "plugin.use",
       "resource": "*",
       "effect": "deny"
@@ -61,6 +76,31 @@
     {
       "action": "tool.use",
       "resource": "question:*",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "skill:review-http-evidence",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "skill:review-validation-request",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "skill:review-report",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "subagent:source-reviewer",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "subagent:report-reviewer",
       "effect": "allow"
     }
   ],
@@ -104,27 +144,98 @@
     "burp_*": false,
     "kali_*": false
   },
-  "agent": {
-    "evidence-reviewer": {
-      "description": "Evidence reviewer: analyze approved local evidence, explain findings and prepare human review requests without active testing.",
-      "mode": "primary",
-      "prompt": "{file:prompts/agents/evidence-reviewer.txt}",
-      "read": true,
-      "write": false,
-      "edit": false,
-      "bash": false,
-      "glob": true,
-      "grep": true
-    }
-  },
   "command": {},
-  "permission": {
-    "Read": "allow",
-    "Glob": "allow",
-    "Grep": "allow",
-    "skill": {
-      "*": "deny",
-      "using-superpowers": "deny"
+  "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "glob",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "grep",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "question",
+      "resource": "*",
+      "effect": "allow"
+    },
+    {
+      "action": "skill",
+      "resource": "review-http-evidence",
+      "effect": "ask"
+    },
+    {
+      "action": "skill",
+      "resource": "review-validation-request",
+      "effect": "ask"
+    },
+    {
+      "action": "skill",
+      "resource": "review-report",
+      "effect": "ask"
+    },
+    {
+      "action": "subagent",
+      "resource": "source-reviewer",
+      "effect": "ask"
+    },
+    {
+      "action": "subagent",
+      "resource": "report-reviewer",
+      "effect": "ask"
+    }
+  ],
+  "agents": {
+    "evidence-reviewer": {
+      "description": "Coordinate scoped evidence review, approval requests and report drafting. No active target operation.",
+      "mode": "primary",
+      "system": "{file:prompts/agents/evidence-reviewer.txt}"
+    },
+    "source-reviewer": {
+      "description": "Review supplied sanitized source and supporting evidence for security concerns.",
+      "mode": "subagent",
+      "system": "{file:prompts/agents/source-reviewer.txt}",
+      "permissions": [
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
+    },
+    "report-reviewer": {
+      "description": "Review finding evidence, severity rationale, uncertainty and remediation.",
+      "mode": "subagent",
+      "system": "{file:prompts/agents/report-reviewer.txt}",
+      "permissions": [
+        {
+          "action": "subagent",
+          "resource": "*",
+          "effect": "deny"
+        },
+        {
+          "action": "skill",
+          "resource": "*",
+          "effect": "deny"
+        }
+      ]
     }
   }
 }

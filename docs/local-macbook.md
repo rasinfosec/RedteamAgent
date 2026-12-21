@@ -4,9 +4,9 @@ The intended development layout for this baseline is OpenCode on macOS, Burp Sui
 
 ## OpenCode
 
-The baseline retains V1 agent and permission fields alongside native V2 provider and policy fields. Before further migration or introducing a separately reviewed integration profile, verify the installed client version and effective permissions. See [OpenCode migration](https://opencode.ai/docs/migrate-v1/) and [MCP configuration](https://opencode.ai/docs/mcp-servers/).
+The baseline uses native V2 agents and permissions alongside native V2 provider and policy fields; the dormant legacy MCP descriptor remains for reference. Before further migration or introducing a separately reviewed integration profile, verify the installed client version and effective permissions. See [OpenCode migration](https://opencode.ai/docs/migrate-v1/) and [MCP configuration](https://opencode.ai/docs/mcp-servers/).
 
-The current default installer is review-only; legacy agents and commands are not deployed. Follow the [human review and approval workflow](human-review-workflow.md). From a new review-only runtime, verify the baseline:
+The default installer deploys supervised evidence review, with named review helpers and on-demand review skills. Legacy active agents and commands are not deployed. Follow the [human review and approval workflow](human-review-workflow.md). From a new supervised review runtime, verify the baseline:
 
 ```bash
 opencode --version

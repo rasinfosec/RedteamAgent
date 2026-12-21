@@ -21,7 +21,7 @@ set -e
 show_help() {
   echo "Usage: $0 [--dry-run] [--core-only] opencode [target_dir]"
   echo ""
-  echo "  opencode  — Install the review-only OpenCode runtime"
+  echo "  opencode  — Install the supervised review OpenCode runtime"
   echo "  Legacy Claude, Codex, all-in-one Docker and automatic tooling setup are held pending safety review."
   echo ""
   echo "Options:"
@@ -312,7 +312,7 @@ render_operator_prompts() {
 if $DRY_RUN; then
     info "[DRY RUN] Would install to $INSTALL_DIR"
     # Validate sources
-    if ! SUBAGENTS="$(jq -r '.agent | to_entries[] | select(.value.mode == "subagent") | .key' "$OPENCODE_JSON")"; then
+    if ! SUBAGENTS="$(jq -r '.agents | to_entries[] | select(.value.mode == "subagent") | .key' "$OPENCODE_JSON")"; then
         fail "Invalid OpenCode configuration"
         exit 1
     fi
@@ -356,7 +356,9 @@ else
         mkdir -p "$INSTALL_DIR/.opencode/instructions" "$INSTALL_DIR/.opencode/prompts/agents"
         cp "$OPENCODE_JSON" "$INSTALL_DIR/.opencode/opencode.json"
         cp "$SOURCE_DIR/.opencode/instructions/EVIDENCE_REVIEW.md" "$INSTALL_DIR/.opencode/instructions/EVIDENCE_REVIEW.md"
-        cp "$TXT_DIR/evidence-reviewer.txt" "$INSTALL_DIR/.opencode/prompts/agents/evidence-reviewer.txt"
+        for reviewed_agent in evidence-reviewer source-reviewer report-reviewer; do
+          cp "$TXT_DIR/$reviewed_agent.txt" "$INSTALL_DIR/.opencode/prompts/agents/$reviewed_agent.txt"
+        done
         info "Review-only: skipping tool-specific installation"
         ok "OpenCode review configuration (.opencode/)"
         # NO .claude/, NO .codex/, NO CLAUDE.md, NO AGENTS.md
@@ -657,7 +659,7 @@ case "$PRODUCT" in
     echo "    cd $INSTALL_DIR && opencode"
     if $CORE_ONLY; then
         echo "    Review the effective configuration and permissions before starting OpenCode."
-        echo "    Evidence review only: no active testing, exploit execution or tool setup."
+        echo "    Supervised evidence review: named skills and helpers ask; no active testing or automatic tool setup."
     fi
     ;;
   claude)

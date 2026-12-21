@@ -14,7 +14,7 @@ Do not automatically fail over to a remote or cloud model. Choose the provider e
 
 ## Configure the model
 
-Record the installed OpenCode version. The core retains V1 agent and permission fields and uses V2 top-level `providers` and `policies` fields as supported by OpenCode 2. The provider policy denies all provider IDs except Ollama; verify the effective policy in the installed client before handling sensitive information.
+Record the installed OpenCode version. The core uses native V2 `agents`, `permissions`, `providers`, and `policies` fields. The provider policy denies all provider IDs except Ollama; verify the effective policy in the installed client before handling sensitive information.
 
 ### Disable Ollama cloud features at the server
 
@@ -47,10 +47,10 @@ Run `python3 -m unittest discover -s tests -v` from a source checkout. Tests use
 ## Verification checklist
 
 1. Run the core-only installer into a separate empty directory. Run `python3 scripts/check_opencode_context.py` from the installed runtime.
-2. Inspect the effective OpenCode configuration, including inherited global settings. Confirm the evidence-reviewer is the default, no MCP server is enabled, skill loading is denied, and shell, writes, subagents and other active tools are hard-denied. See [the human review workflow](human-review-workflow.md).
+2. Inspect the effective OpenCode configuration, including inherited global settings. Confirm the evidence-reviewer is the default, no MCP server is enabled, only the three named review skills and two review helpers can request approval, and shell, writes, all other subagents and active tools are hard-denied. See [the human review workflow](human-review-workflow.md).
 3. Verify Ollama's cloud-disable setting in the running server log, check that only Ollama is available in OpenCode, and select the intended installed model explicitly. Use only synthetic, non-sensitive text for the first request and confirm the provider destination. The checked-in policy is not a machine-wide network firewall; verify other integrations separately.
 4. Measure the initial context reported by the client for the same benign prompt in the old and new configurations, with the same model and no extra integrations. The static instruction-byte count is not a token or total-context measurement.
-5. Use a synthetic negative permission check: confirm an active tool or skill cannot be launched even when an approval would otherwise exist. Stop if the effective policy permits an unexpected action.
+5. Use a synthetic negative permission check: confirm an active tool or unreviewed skill cannot be launched even when an approval would otherwise exist. Stop if the effective policy permits an unexpected action.
 6. Keep active execution off. The human review workflow separates potential findings, proposals, approval records and human-performed validation. Any future automated validation requires a separate, independently reviewed enforced gateway.
 
 A core-only install does not verify that every legacy command, plugin, agent, or tool works without its optional dependencies. The full runtime and client-specific compatibility require separate testing.

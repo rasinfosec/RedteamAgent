@@ -204,3 +204,9 @@ agent/build/
 
 # Playwright MCP tool artifacts (snapshots, console logs, debug trees)
 /.playwright-mcp/
+
+# Human review records are private and should live outside the checkout.
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm

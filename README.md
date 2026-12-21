@@ -18,7 +18,7 @@
 
 ---
 
-> **Current fork safety hold:** the installable OpenCode runtime is a human-assisted, evidence-review-only profile. Active testing, autonomous exploit workflows, shell execution, other installers and command dispatch are held until independent safety controls are validated. Original prompts, skills, scripts and Docker sources are retained for future review. Read the [human review and approval workflow](docs/human-review-workflow.md) first. The legacy features and examples below describe the upstream project and are not active or authorization to run tests.
+> **Current fork supervised review profile:** the installable OpenCode runtime supports human-assisted evidence review, approval-gated review skills and helpers, and a human-operated scope and decision ledger. Active testing, autonomous exploit workflows, shell execution, other installers and active command dispatch remain held until independent safety controls are validated. Original prompts, skills, scripts and Docker sources are retained for future review. Read the [human review and approval workflow](docs/human-review-workflow.md) first. The legacy features and examples below describe the upstream project and are not active or authorization to run tests.
 >
 > Install into a fresh runtime folder. The safety policy is statically checked but its effective behavior on the installed client still requires a synthetic validation.
 
@@ -393,17 +393,17 @@ For a fresh, separate runtime without Docker or tool-specific installation, use:
 python3 ~/redteam-core/scripts/check_opencode_context.py
 ```
 
-The review-only installation is now the default for OpenCode (the `--core-only` flag remains compatible). It copies the approved review-agent configuration and instructions plus the retained supporting files, but not legacy OpenCode command mappings, custom plugins or legacy prompts. Automatic Docker/tool setup and other product installation modes are held pending safety review. Building the existing Kali image separately for human-reviewed manual work is not execution through the assistant. Do not re-enable active tools by editing the policy.
+The supervised review installation is now the default for OpenCode (the `--core-only` flag remains compatible). It copies the approved review-agent configuration and instructions plus the retained supporting files, but not legacy OpenCode command mappings, custom plugins or legacy prompts. Automatic Docker/tool setup and other product installation modes are held pending safety review. Building the existing Kali image separately for human-reviewed manual work is not execution through the assistant. Do not re-enable active tools by editing the policy.
 
 Use a fresh target directory; upgrades replace the installed runtime configuration. Keep provider credentials and engagement information out of the public fork. See [local and remote model validation](docs/local-inference.md), [MacBook local integration preparation](docs/local-macbook.md), and the separate opt-in [MCP observation profile](profiles/mcp-observation/README.md).
 
 ### Lightweight inference configuration (OpenCode V1)
 
-The active review configuration tracks one explicit global instruction file: `.opencode/instructions/EVIDENCE_REVIEW.md`. Legacy instructions, skills and agent prompts are retained on disk but not preloaded or active. The skill, MCP and active tool-use policies are deny-by-default; only evidence read, glob, grep and question actions are exceptions in the core profile. Metasploit and the dormant Burp descriptor remain disabled. No Kali command bridge is configured. The separately installed observation profile permits only approved review of existing Burp proxy history.
+The active review configuration tracks one explicit global instruction file: `.opencode/instructions/EVIDENCE_REVIEW.md`. Legacy instructions, skills and agent prompts are retained on disk but not preloaded or active. The core allows evidence read, glob, grep and question actions and requests approval for three named review skills and two review helpers. Other skills, MCP and active tool use are deny-by-default. Metasploit and the dormant Burp descriptor remain disabled. No Kali command bridge is configured. The separately installed observation profile permits only approved review of existing Burp proxy history.
 
 Install from a checkout of this fork to a separate runtime directory. The standalone installer defaults to `rasinfosec/RedteamAgent` on `master`; set `REDTEAM_REF` to a reviewed fork ref when downloading a different revision. While testing an unmerged feature branch, use its local checkout instead of the master installation URL.
 
-V1 agent and permission fields are retained for the new evidence-reviewer, alongside V2 top-level provider and safety policy fields. The installer rejects OpenCode versions earlier than 2.2.3; the static check is not proof of runtime policy enforcement. Confirm your installed version, effective provider and tool restrictions, and actual context use with synthetic evidence before handling sensitive data. The original operator is not the default or an active configured agent. No active testing workflow is enabled during this hold.
+Native V2 agent and permission fields are used alongside V2 top-level provider and safety policy fields. The installer rejects OpenCode versions earlier than 2.2.3; the static check is not proof of runtime policy enforcement. Confirm your installed version, effective provider and tool restrictions, and actual context use with synthetic evidence before handling sensitive data. The original operator is not the default or an active configured agent. No automated active testing workflow is enabled. Follow [the URL review trial](docs/human-review-workflow.md#first-url-review-trial) for manual evidence capture and recorded review decisions.
 
 ### Add References
 

@@ -89,68 +89,34 @@ class ObservationProfileTest(unittest.TestCase):
 
     def test_core_hard_policy_locks_active_execution(self):
         config = json.loads((ROOT / "agent/.opencode/opencode.json").read_text())
+        def r(action, resource, effect):
+            return {"action": action, "resource": resource, "effect": effect}
+        skills = ("review-http-evidence", "review-validation-request", "review-report")
+        helpers = ("source-reviewer", "report-reviewer")
         self.assertEqual(config["policies"], [
-            {
-                "action": "provider.use",
-                "resource": "*",
-                "effect": "deny"
-            },
-            {
-                "action": "provider.use",
-                "resource": "ollama",
-                "effect": "allow"
-            },
-            {
-                "action": "mcp.use",
-                "resource": "*",
-                "effect": "deny"
-            },
-            {
-                "action": "skill.use",
-                "resource": "*",
-                "effect": "deny"
-            },
-            {
-                "action": "plugin.use",
-                "resource": "*",
-                "effect": "deny"
-            },
-            {
-                "action": "plugin.use",
-                "resource": "opencode.provider.ollama",
-                "effect": "allow"
-            },
-            {
-                "action": "tool.use",
-                "resource": "*",
-                "effect": "deny"
-            },
-            {
-                "action": "tool.use",
-                "resource": "read:*",
-                "effect": "allow"
-            },
-            {
-                "action": "tool.use",
-                "resource": "glob:*",
-                "effect": "allow"
-            },
-            {
-                "action": "tool.use",
-                "resource": "grep:*",
-                "effect": "allow"
-            },
-            {
-                "action": "tool.use",
-                "resource": "question:*",
-                "effect": "allow"
-            }
+            r("provider.use", "*", "deny"), r("provider.use", "ollama", "allow"),
+            r("mcp.use", "*", "deny"), r("skill.use", "*", "deny"),
+            *[r("skill.use", name, "allow") for name in skills],
+            r("plugin.use", "*", "deny"), r("plugin.use", "opencode.provider.ollama", "allow"),
+            r("tool.use", "*", "deny"),
+            *[r("tool.use", name + ":*", "allow")
+              for name in ("read", "glob", "grep", "question")],
+            *[r("tool.use", "skill:" + name, "allow") for name in skills],
+            *[r("tool.use", "subagent:" + name, "allow") for name in helpers],
+        ])
+        self.assertEqual(config["permissions"], [
+            r("*", "*", "deny"),
+            *[r(name, "*", "allow") for name in ("read", "glob", "grep", "question")],
+            *[r("skill", name, "ask") for name in skills],
+            *[r("subagent", name, "ask") for name in helpers],
         ])
         self.assertEqual(config["default_agent"], "evidence-reviewer")
-        self.assertEqual(set(config["agent"]), {"evidence-reviewer"})
-        self.assertFalse(config["agent"]["evidence-reviewer"]["bash"])
-        self.assertFalse(config["agent"]["evidence-reviewer"]["write"])
-        self.assertFalse(config["agent"]["evidence-reviewer"]["edit"])
+        self.assertEqual(set(config["agents"]), {"evidence-reviewer", *helpers})
+        for name in helpers:
+            self.assertEqual(config["agents"][name]["permissions"],
+                             [r("subagent", "*", "deny"), r("skill", "*", "deny")])
+        self.assertNotIn("agent", config)
+        self.assertNotIn("permission", config)
         self.assertEqual(config["command"], {})
         self.assertEqual(config["plugin"], [])
 
