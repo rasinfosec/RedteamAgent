@@ -379,6 +379,20 @@ mkdir agent/skills/my-skill
 # Do not add skill bodies to global instructions.
 ```
 
+### Core-only OpenCode installation
+
+For a fresh, separate runtime without Docker or tool-specific installation, use:
+
+```bash
+./install.sh --dry-run --core-only opencode ~/redteam-core
+./install.sh --core-only opencode ~/redteam-core
+python3 ~/redteam-core/scripts/check_opencode_context.py
+```
+
+Core-only copies the existing runtime files, documents and configuration, but skips Docker checks, image builds, tool-specific installation and Docker smoke tests. It is a configuration validation baseline, not a complete or verified testing environment. Ordinary installations keep their existing dependency behavior. Do not enable tool integrations until permissions and scope have been reviewed.
+
+Use a fresh target directory; upgrades replace the installed runtime configuration. Keep provider credentials and engagement information out of the public fork. See [local and remote model validation](docs/local-inference.md).
+
 ### Lightweight inference configuration (OpenCode V1)
 
 The repository tracks one explicit global instruction file: `.opencode/instructions/INSTRUCTIONS.md`. Skill bodies and the reference index are no longer listed in the global instructions. Local skill discovery exposes metadata and requires approval before loading skills; explicit deny rules still apply. Existing Metasploit MCP is disabled in the checked-in configuration. No additional MCP server is enabled.

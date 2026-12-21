@@ -3,6 +3,7 @@
 #
 # Usage:
 #   ./install.sh opencode [target_dir]           Install for OpenCode
+#   ./install.sh --core-only opencode [target_dir] Copy runtime without tool installation
 #   ./install.sh claude [target_dir]             Install for Claude Code
 #   ./install.sh codex [target_dir]              Install for Codex
 #   ./install.sh docker [target_dir]             Install Docker all-in-one runtime
@@ -18,7 +19,7 @@
 set -e
 
 show_help() {
-  echo "Usage: $0 [--dry-run] [--force] <opencode|claude|codex|docker> [target_dir]"
+  echo "Usage: $0 [--dry-run] [--force] [--core-only] <opencode|claude|codex|docker> [target_dir]"
   echo ""
   echo "  opencode  — Install for OpenCode (source files, no build needed)"
   echo "  claude    — Install for Claude Code (generates .claude/agents + commands)"
@@ -28,6 +29,7 @@ show_help() {
   echo "Options:"
   echo "  --dry-run    Validate install steps without writing files"
   echo "  --force      Force rebuild of product-related Docker images"
+  echo "  --core-only  OpenCode only: copy runtime without Docker/tool setup or verification"
   echo "  -h, --help   Show this help and exit"
   echo ""
   echo "  Supported platforms: macOS, Linux"
@@ -41,6 +43,7 @@ show_help() {
 # ============================================
 DRY_RUN=false
 FORCE_REBUILD=false
+CORE_ONLY=false
 PRODUCT=""
 TARGET_DIR=""
 SKIP_PREREQ_CHECKS="${REDTEAM_SKIP_PREREQ_CHECKS:-0}"
@@ -50,7 +53,9 @@ for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=true ;;
     --force) FORCE_REBUILD=true ;;
+    --core-only) CORE_ONLY=true ;;
     -h|--help) show_help; exit 0 ;;
+    --*) echo "Unknown option: $arg" >&2; exit 2 ;;
     opencode|claude|codex|docker) PRODUCT="$arg" ;;
     *) [ -z "$TARGET_DIR" ] && TARGET_DIR="$arg" ;;
   esac
@@ -59,6 +64,15 @@ done
 if [ -z "$PRODUCT" ]; then
   show_help
   exit 1
+fi
+
+if $CORE_ONLY && [ "$PRODUCT" != "opencode" ]; then
+  echo "--core-only is supported only for OpenCode." >&2
+  exit 2
+fi
+if $CORE_ONLY && $FORCE_REBUILD; then
+  echo "--core-only cannot be combined with --force." >&2
+  exit 2
 fi
 
 REPO_URL="https://github.com/rasinfosec/RedteamAgent.git"
@@ -142,7 +156,10 @@ echo ""
 if [ "$SKIP_PREREQ_CHECKS" = "1" ]; then
     warn "Skipping prerequisite checks (REDTEAM_SKIP_PREREQ_CHECKS=1)"
 else
-# Docker
+# Docker is not required for a core-only installation.
+if $CORE_ONLY; then
+    info "Core-only: no Docker prerequisite"
+else
 if command -v docker >/dev/null 2>&1; then
     ok "Docker: $(docker --version 2>&1 | head -1)"
 else
@@ -156,6 +173,8 @@ else
     fail "Docker daemon is not running"
     ERRORS=$((ERRORS + 1))
 fi
+
+fi  # Docker prerequisites
 
 # Product-specific CLI check
 case "$PRODUCT" in
@@ -203,6 +222,11 @@ if [ $ERRORS -gt 0 ]; then
     exit 1
 fi
 ok "All prerequisites satisfied"
+fi
+
+# Validate the checked-in baseline before touching the target directory.
+if $CORE_ONLY; then
+    python3 "$SOURCE_DIR/scripts/check_opencode_context.py"
 fi
 
 # ============================================
@@ -323,7 +347,11 @@ else
         fi
         info "Installing OpenCode files..."
         cp -a "$SOURCE_DIR/.opencode" "$INSTALL_DIR/"
-        bash "$INSTALL_DIR/scripts/install_metasploit_mcp.sh" "$INSTALL_DIR"
+        if $CORE_ONLY; then
+            info "Core-only: skipping tool-specific installation"
+        else
+            bash "$INSTALL_DIR/scripts/install_metasploit_mcp.sh" "$INSTALL_DIR"
+        fi
         ok "OpenCode config (.opencode/)"
         # NO .claude/, NO .codex/, NO CLAUDE.md, NO AGENTS.md
         ;;
@@ -432,7 +460,9 @@ echo ""
 
 $DRY_RUN || cd "$INSTALL_DIR"
 
-if $DRY_RUN; then
+if $CORE_ONLY; then
+    info "Core-only: skipping Docker image build"
+elif $DRY_RUN; then
     info "[DRY RUN] Would build Docker images if missing — skipping"
 elif [ "$SKIP_DOCKER_IMAGE_CHECKS" = "1" ]; then
     warn "Skipping Docker image build/verification (REDTEAM_SKIP_DOCKER_IMAGE_CHECKS=1)"
@@ -542,7 +572,12 @@ fi
 # ============================================
 # Step 4: Verify & smoke test
 # ============================================
-if $DRY_RUN; then
+if $CORE_ONLY; then
+    echo "Step 4: Core-only: no Docker verification"
+    if ! $DRY_RUN; then
+        python3 "$INSTALL_DIR/scripts/check_opencode_context.py"
+    fi
+elif $DRY_RUN; then
     echo "Step 4: [DRY RUN] Skipping verification"
 elif [ "$SKIP_DOCKER_IMAGE_CHECKS" = "1" ]; then
     echo "Step 4: Skipping verification (REDTEAM_SKIP_DOCKER_IMAGE_CHECKS=1)"
@@ -591,9 +626,17 @@ if [ $ERRORS -gt 0 ]; then
     exit 1
 fi
 
-echo -e "${GREEN}Installation complete! (${PRODUCT})${NC}"
+if $DRY_RUN; then
+    echo -e "${GREEN}Dry run complete! (${PRODUCT})${NC}"
+else
+    echo -e "${GREEN}Installation complete! (${PRODUCT})${NC}"
+fi
 echo ""
-echo "  Installed to: $INSTALL_DIR"
+if $DRY_RUN; then
+    echo "  Target: $INSTALL_DIR"
+else
+    echo "  Installed to: $INSTALL_DIR"
+fi
 echo "  Product: $PRODUCT"
 echo ""
 if [ -f "$INSTALL_DIR/.env" ]; then
@@ -606,7 +649,10 @@ case "$PRODUCT" in
   opencode)
     echo "  Start:"
     echo "    cd $INSTALL_DIR && opencode"
-    echo "    /engage http://your-ctf-target:port"
+    if $CORE_ONLY; then
+        echo "    Review the effective configuration and permissions before starting OpenCode."
+        echo "    No active integrations were installed or verified."
+    fi
     ;;
   claude)
     echo "  Start:"
