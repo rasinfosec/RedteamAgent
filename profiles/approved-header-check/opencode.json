@@ -1,0 +1,96 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "ollama": {
+      "settings": {
+        "baseURL": "http://127.0.0.1:11434/v1"
+      }
+    }
+  },
+  "policies": [
+    {
+      "action": "provider.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "provider.use",
+      "resource": "ollama",
+      "effect": "allow"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "mcp.use",
+      "resource": "headercheck",
+      "effect": "allow"
+    },
+    {
+      "action": "skill.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "plugin.use",
+      "resource": "opencode.provider.ollama",
+      "effect": "allow"
+    },
+    {
+      "action": "tool.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "tool.use",
+      "resource": "headercheck_inspect_approved_headers:*",
+      "effect": "allow"
+    }
+  ],
+  "mcp": {
+    "servers": {
+      "headercheck": {
+        "type": "local",
+        "command": [
+          "python3",
+          "-I",
+          "{env:REDTEAM_HEADER_CHECK_SCRIPT}",
+          "--ledger",
+          "{env:REDTEAM_HEADER_CHECK_LEDGER}",
+          "serve"
+        ],
+        "disabled": false,
+        "codemode": false,
+        "protocol": "legacy",
+        "pool": false
+      }
+    }
+  },
+  "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "headercheck_inspect_approved_headers",
+      "resource": "*",
+      "effect": "ask"
+    }
+  ],
+  "default_agent": "header-reviewer",
+  "agents": {
+    "header-reviewer": {
+      "mode": "primary",
+      "description": "Inspect header presence for one explicitly approved exact URL.",
+      "system": "Use only the single header check with a request ID supplied by the human. Ask for approval using the client prompt. Do not attempt to create or modify an approval, retry a check, use another tool or infer exploitability from header presence. Return a brief observation and remediation guidance. Use only explicitly authorized exact HTTPS URLs or the local static loopback demo. The operation cannot execute payloads or exploit code."
+    }
+  }
+}

@@ -90,6 +90,10 @@ Use `--decision reject` if necessary. Rejected, expired, or already decided requ
 
 Run the offline tests in the source checkout with `python3 -m unittest discover -s tests -v`. Verify the running client with synthetic evidence before any actual engagement, including that a named skill requests approval, a rejected skill or helper stops, and legacy active tools remain denied. No live target is tested by this trial.
 
+## Optional active HTTP configuration check
+
+The separate [approved header-check profile](../profiles/approved-header-check/README.md) allows one human-approved HEAD request with an exact HTTPS URL or the fixed local static demo. Approval is separate from the evidence-review ledger and expires after one attempt. It reports only header presence and response status; it does not run exploits, fuzz, replay traffic, or use a generic command interface. The core and Burp observation profiles retain their existing permissions.
+
 ## Next engineering step
 
 A future active-validation capability would require independently reviewed, narrowly defined operations, an enforced target boundary and resource limits, human approval for each specific permissible action, an abort mechanism, and tests for denial and failure paths. Do not reconnect the unrestricted command bridge or enable generic shell execution. Keep the active-tool lock in place until the replacement controls have been independently validated.
