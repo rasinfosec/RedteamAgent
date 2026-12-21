@@ -463,9 +463,9 @@ Root: scope.json, log.md, findings.md, intel.md, intel-secrets.json, report.md, 
 
 ## Skills
 
-32 attack methodology skills are loaded in context. Do NOT call a skill tool for them.
-Follow the relevant skill methodology directly from context; if a skill file must be consulted, read the matching `skills/<name>/SKILL.md` file in the workspace instead of invoking a tool named `skill`.
-No applicable skill? → check references/INDEX.md. Still nothing? → propose a custom tool or direct procedure.
+Skill bodies and the reference index are not global instructions. Consult only relevant, approved documentation.
+When the client exposes a native skill loader, respect its permission and approval checks. If the loader is unavailable, ask the operator which documentation may be consulted before reading a skill file. Never use a file read to bypass denied permission.
+Consult the reference index only when necessary. If authorization or appropriate documentation is unclear, stop and request human guidance.
 
 ## Session Resumption
 

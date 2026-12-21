@@ -63,7 +63,7 @@ An autonomous red team simulation agent that works with **Claude Code**, **OpenC
 **Install**
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/NeoTheCapt/RedteamAgent/v0.1.1/install.sh) docker
+bash <(curl -fsSL https://raw.githubusercontent.com/rasinfosec/RedteamAgent/master/install.sh) docker
 # or:
 ./install.sh docker ~/redteam-docker
 ./install.sh --force docker ~/redteam-docker
@@ -94,7 +94,7 @@ cd ~/redteam-docker
 **Install**
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/NeoTheCapt/RedteamAgent/v0.1.1/install.sh) opencode
+bash <(curl -fsSL https://raw.githubusercontent.com/rasinfosec/RedteamAgent/master/install.sh) opencode
 # or:
 ./install.sh opencode
 ./install.sh opencode ~/my-project
@@ -124,7 +124,7 @@ opencode
 **Install**
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/NeoTheCapt/RedteamAgent/v0.1.1/install.sh) claude
+bash <(curl -fsSL https://raw.githubusercontent.com/rasinfosec/RedteamAgent/master/install.sh) claude
 # or:
 ./install.sh claude
 ./install.sh claude ~/my-project
@@ -149,7 +149,7 @@ claude
 **Install**
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/NeoTheCapt/RedteamAgent/v0.1.1/install.sh) codex
+bash <(curl -fsSL https://raw.githubusercontent.com/rasinfosec/RedteamAgent/master/install.sh) codex
 # or:
 ./install.sh codex
 ./install.sh codex ~/my-project
@@ -359,7 +359,7 @@ RedteamOpencode/                ← dev workspace (git root)
 | Operator prompt | `CLAUDE.md` | `.opencode/prompts/agents/operator.txt` | `AGENTS.md` |
 | Subagents (8) | Generated `.claude/agents/*.md` | `.opencode/prompts/agents/*.txt` **(source)** | Generated `.codex/agents/*.toml` |
 | Slash commands (19) | Generated `.claude/commands/*.md` | `.opencode/commands/*.md` **(source)** | Not supported — use natural language instead |
-| Skills (31) | `skills/*/SKILL.md` (read on demand) | Loaded via instructions array | `skills/*/SKILL.md` (read on demand) |
+| Skills (31) | `skills/*/SKILL.md` (read on demand) | Native discovery; approved documentation on demand | `skills/*/SKILL.md` (read on demand) |
 | Build | `install.sh claude` generates agents + commands at install time | N/A (source files) | `install.sh codex` generates agents at install time |
 | Auto-logging | `.claude/settings.json` hooks | `.opencode/plugins/engagement-hooks.ts` | N/A |
 | Scope enforcement | Hook blocks out-of-scope | Hook warns out-of-scope | N/A |
@@ -376,8 +376,16 @@ RedteamOpencode/                ← dev workspace (git root)
 ```bash
 mkdir agent/skills/my-skill
 # Write agent/skills/my-skill/SKILL.md with frontmatter + methodology
-# Add "skills/my-skill/SKILL.md" to instructions array in agent/.opencode/opencode.json
+# Do not add skill bodies to global instructions.
 ```
+
+### Lightweight inference configuration (OpenCode V1)
+
+The repository tracks one explicit global instruction file: `.opencode/instructions/INSTRUCTIONS.md`. Skill bodies and the reference index are no longer listed in the global instructions. Local skill discovery exposes metadata and requires approval before loading skills; explicit deny rules still apply. Existing Metasploit MCP is disabled in the checked-in configuration. No additional MCP server is enabled.
+
+Install from a checkout of this fork to a separate runtime directory. The standalone installer defaults to `rasinfosec/RedteamAgent` on `master`; set `REDTEAM_REF` to a reviewed fork ref when downloading a different revision. While testing an unmerged feature branch, use its local checkout instead of the master installation URL.
+
+The original V1 schema is retained. Confirm compatibility and actual context usage with your installed OpenCode version before using the runtime. Other global or project instructions, the operator prompt, skill metadata, tool descriptions, and conversation history can still consume context. Review effective permissions and keep active integrations disabled during validation.
 
 ### Add References
 

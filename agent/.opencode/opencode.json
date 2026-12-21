@@ -4,40 +4,13 @@
   "small_model": "",
   "default_agent": "operator",
   "instructions": [
-    ".opencode/instructions/INSTRUCTIONS.md",
-    "skills/web-recon/SKILL.md",
-    "skills/port-scanning/SKILL.md",
-    "skills/directory-fuzzing/SKILL.md",
-    "skills/parameter-fuzzing/SKILL.md",
-    "skills/sqli-testing/SKILL.md",
-    "skills/xss-testing/SKILL.md",
-    "skills/auth-bypass/SKILL.md",
-    "skills/ssrf-testing/SKILL.md",
-    "skills/file-inclusion/SKILL.md",
-    "skills/report-generation/SKILL.md",
-    "skills/source-analysis/SKILL.md",
-    "skills/command-injection/SKILL.md",
-    "skills/ssti-testing/SKILL.md",
-    "skills/idor-testing/SKILL.md",
-    "skills/csrf-testing/SKILL.md",
-    "skills/xxe-testing/SKILL.md",
-    "skills/deserialization-testing/SKILL.md",
-    "skills/jwt-testing/SKILL.md",
-    "skills/websocket-testing/SKILL.md",
-    "skills/graphql-testing/SKILL.md",
-    "skills/file-upload-testing/SKILL.md",
-    "skills/cors-testing/SKILL.md",
-    "skills/request-smuggling/SKILL.md",
-    "skills/race-condition-testing/SKILL.md",
-    "skills/info-disclosure-testing/SKILL.md",
-    "skills/business-logic-testing/SKILL.md",
-    "skills/subdomain-enumeration/SKILL.md",
-    "skills/user-enumeration/SKILL.md",
-    "skills/open-redirect-testing/SKILL.md",
-    "skills/osint-recon/SKILL.md",
-    "skills/sensitive-data-detection/SKILL.md",
-    "references/INDEX.md"
+    ".opencode/instructions/INSTRUCTIONS.md"
   ],
+  "skills": {
+    "paths": [
+      "skills"
+    ]
+  },
   "plugin": [
     "./plugins"
   ],
@@ -48,7 +21,7 @@
         "bash",
         "scripts/start_metasploit_mcp.sh"
       ],
-      "enabled": true,
+      "enabled": false,
       "timeout": 10000,
       "environment": {
         "MSF_USER": "{env:MSF_USER}",
@@ -277,6 +250,7 @@
     "Glob": "allow",
     "Grep": "allow",
     "skill": {
+      "*": "ask",
       "using-superpowers": "deny"
     }
   }

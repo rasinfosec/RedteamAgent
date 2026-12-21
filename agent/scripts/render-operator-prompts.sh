@@ -117,7 +117,7 @@ EOF
 
 After an engagement, review generated tools in `engagements/<...>/tools/`:
 1. Identify reusable tools → create skill in `skills/<name>/SKILL.md`
-2. Add path to instructions array in `.opencode/opencode.json`
+2. Keep the skill in the configured skills directory; do not add it to global instructions.
 EOF
   } > "$AGENTS_OUT"
   perl -0pi -e 's/\n+\z/\n/' "$AGENTS_OUT"

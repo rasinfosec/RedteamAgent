@@ -61,7 +61,7 @@ if [ -z "$PRODUCT" ]; then
   exit 1
 fi
 
-REPO_URL="https://github.com/NeoTheCapt/RedteamAgent.git"
+REPO_URL="https://github.com/rasinfosec/RedteamAgent.git"
 INSTALL_DIR="${TARGET_DIR:-${REDTEAM_DIR:-$HOME/redteam-agent}}"
 REPO_ROOT=""
 
@@ -104,10 +104,16 @@ elif [ -f ".opencode/opencode.json" ] && [ -d "skills" ]; then
     SOURCE_DIR="$(pwd)"
     info "Running from agent directory"
 else
-    REDTEAM_REF="${REDTEAM_REF:-v0.1.1}"
-    echo "Not in project directory. Cloning ref '$REDTEAM_REF' to /tmp/redteam-agent-src ..."
-    CLONE_DIR="/tmp/redteam-agent-src"
-    rm -rf "$CLONE_DIR"
+    REDTEAM_REF="${REDTEAM_REF:-master}"
+    # A dry run must not download or remove files.
+    if $DRY_RUN; then
+        info "[DRY RUN] Would clone $REPO_URL at ref '$REDTEAM_REF'."
+        info "Run from a checkout of the fork to validate local files without downloading."
+        exit 0
+    fi
+    CLONE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/redteam-agent-src.XXXXXXXX")"
+    trap 'rm -rf -- "$CLONE_DIR"' EXIT
+    echo "Not in project directory. Cloning ref '$REDTEAM_REF' to a temporary directory ..."
     git clone --depth 1 --branch "$REDTEAM_REF" "$REPO_URL" "$CLONE_DIR"
     SOURCE_DIR="$CLONE_DIR/agent"
     echo "Working from: $SOURCE_DIR"
@@ -117,6 +123,15 @@ fi
 OPENCODE_JSON="$SOURCE_DIR/.opencode/opencode.json"
 TXT_DIR="$SOURCE_DIR/.opencode/prompts/agents"
 REPO_ROOT="$(cd "$SOURCE_DIR/.." && pwd)"
+
+# Never overwrite the active source tree when installing a runtime.
+if [ -d "$INSTALL_DIR" ]; then
+    DEST_REAL="$(cd "$INSTALL_DIR" && pwd -P)"
+    if [ "$DEST_REAL" = "$(cd "$SOURCE_DIR" && pwd -P)" ] || [ "$DEST_REAL" = "$(cd "$REPO_ROOT" && pwd -P)" ]; then
+        fail "Choose a separate install directory, not the source checkout."
+        exit 1
+    fi
+fi
 
 # ============================================
 # Step 1: Check prerequisites
@@ -260,8 +275,17 @@ render_operator_prompts() {
 if $DRY_RUN; then
     info "[DRY RUN] Would install to $INSTALL_DIR"
     # Validate sources
-    for agent in $(jq -r '.agent | to_entries[] | select(.value.mode == "subagent") | .key' "$OPENCODE_JSON"); do
-      [ -f "$TXT_DIR/${agent}.txt" ] && ok "$agent.txt" || fail "$agent.txt missing"
+    if ! SUBAGENTS="$(jq -r '.agent | to_entries[] | select(.value.mode == "subagent") | .key' "$OPENCODE_JSON")"; then
+        fail "Invalid OpenCode configuration"
+        exit 1
+    fi
+    for agent in $SUBAGENTS; do
+      if [ -f "$TXT_DIR/${agent}.txt" ]; then
+          ok "$agent.txt"
+      else
+          fail "$agent.txt missing"
+          ERRORS=$((ERRORS + 1))
+      fi
     done
 else
     mkdir -p "$INSTALL_DIR"
@@ -269,20 +293,14 @@ else
     # --- Detect upgrade: clean old installation, preserve engagements ---
     if [ -d "$INSTALL_DIR/skills" ] || [ -d "$INSTALL_DIR/.opencode" ] || [ -d "$INSTALL_DIR/.claude" ] || [ -d "$INSTALL_DIR/.codex" ] || [ -d "$INSTALL_DIR/agent" ] || [ -f "$INSTALL_DIR/run.sh" ]; then
         warn "Existing installation detected in $INSTALL_DIR — upgrading"
-        # Preserve engagement data and .env (user config)
-        for keep in engagements .env auth.json workspace opencode-home opencode-config opencode-state; do
-            [ -e "$INSTALL_DIR/$keep" ] && mv "$INSTALL_DIR/$keep" "/tmp/redteam-preserve-$keep" 2>/dev/null
-        done
+        # Preserved paths are not in the removal list; leave them in place.
         # Remove old files
         rm -rf "$INSTALL_DIR/.opencode" "$INSTALL_DIR/.claude" "$INSTALL_DIR/.codex" \
                "$INSTALL_DIR/skills" "$INSTALL_DIR/references" "$INSTALL_DIR/scripts" \
                "$INSTALL_DIR/docker" "$INSTALL_DIR/CLAUDE.md" "$INSTALL_DIR/AGENTS.md" \
                "$INSTALL_DIR/.env.example" "$INSTALL_DIR/agent" "$INSTALL_DIR/run.sh" \
                "$INSTALL_DIR/install.sh"
-        # Restore preserved data
-        for keep in engagements .env auth.json workspace opencode-home opencode-config opencode-state; do
-            [ -e "/tmp/redteam-preserve-$keep" ] && mv "/tmp/redteam-preserve-$keep" "$INSTALL_DIR/$keep" 2>/dev/null
-        done
+        # Engagements, .env, auth and state directories remain untouched.
         ok "Old installation cleaned (state + .env preserved)"
     fi
 
