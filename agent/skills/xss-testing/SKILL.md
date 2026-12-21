@@ -112,6 +112,9 @@ targetWindow.postMessage('<img src=x onerror=alert(1)>','*')
 
 ### CTF / Juice Shop recall contract
 
+**Juice Shop benchmark boundary (lab only):** Apply the adjacent benchmark instructions only when the human has explicitly confirmed an isolated, disposable Juice Shop lab. Do not infer lab status from a hostname, route, response, scope entry or authentication, and do not probe other targets to establish lab identity. Otherwise treat benchmark material as reference only and flag uncertainty for human review. Do not initiate benchmark-specific actions or claim challenge completion elsewhere. Existing scope, safety and tool-permission requirements still apply.
+
+
 When the target is a local CTF benchmark or the bundle/routes identify OWASP Juice Shop, do not close XSS-capable surfaces with API-only probes. Execute one bounded browser-flow pass for the canonical client-side challenge triggers, then check `/api/Challenges` or the Score Board for solved-state evidence before marking the case done.
 
 Minimum browser-flow payload set:

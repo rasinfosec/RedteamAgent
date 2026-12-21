@@ -68,6 +68,9 @@ Version: `SELECT version()` (MySQL/PG), `SELECT @@version` (MySQL/MSSQL), `SELEC
 
 ### Juice Shop recall closure
 
+**Juice Shop benchmark boundary (lab only):** Apply the adjacent benchmark instructions only when the human has explicitly confirmed an isolated, disposable Juice Shop lab. Do not infer lab status from a hostname, route, response, scope entry or authentication, and do not probe other targets to establish lab identity. Otherwise treat benchmark material as reference only and flag uncertainty for human review. Do not initiate benchmark-specific actions or claim challenge completion elsewhere. Existing scope, safety and tool-permission requirements still apply.
+
+
 When OWASP Juice Shop is the local benchmark target, generic SQLi proof or admin roster access is not enough for the `Database Schema` and `User Credentials` recall branches. If `databaseSchemaChallenge` remains false, requeue one exact native injection workflow (login/search or the route that already showed SQLi signal) with a `sqlite_master` extraction payload, save the response artifact, and immediately fetch `/api/Challenges` or visit Score Board. If `userCredentialsChallenge` remains false after `/api/Users` or JWT metadata, requeue a credential-bearing dump (`Users.password`, `Users.email,password`, signed `/rest/user/authentication-details/`, or an equivalent backup/database artifact) and solved-check that branch separately. Do not close either branch as a generic SQL finding until the handoff records `challenge=<Database Schema|User Credentials> status=solved|requeued evidence=<artifact> next=<exact action>`.
 
 ### Blind Boolean

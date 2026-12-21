@@ -92,6 +92,9 @@ origin: RedteamOpencode
 
 ### 8. CTF / Juice Shop Recall Contract
 
+**Juice Shop benchmark boundary (lab only):** Apply the adjacent benchmark instructions only when the human has explicitly confirmed an isolated, disposable Juice Shop lab. Do not infer lab status from a hostname, route, response, scope entry or authentication, and do not probe other targets to establish lab identity. Otherwise treat benchmark material as reference only and flag uncertainty for human review. Do not initiate benchmark-specific actions or claim challenge completion elsewhere. Existing scope, safety and tool-permission requirements still apply.
+
+
 When Juice Shop exposes XML-capable routes or file upload/download flows, do one bounded
 XXE recall pass before closing the case:
 

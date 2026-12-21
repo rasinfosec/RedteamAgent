@@ -180,6 +180,9 @@ run_tool curl -s -X POST "http://target/api/payment" \
 
 ### 7. CTF / Juice Shop Recall Contract
 
+**Juice Shop benchmark boundary (lab only):** Apply the adjacent benchmark instructions only when the human has explicitly confirmed an isolated, disposable Juice Shop lab. Do not infer lab status from a hostname, route, response, scope entry or authentication, and do not probe other targets to establish lab identity. Otherwise treat benchmark material as reference only and flag uncertainty for human review. Do not initiate benchmark-specific actions or claim challenge completion elsewhere. Existing scope, safety and tool-permission requirements still apply.
+
+
 When the target fingerprints as OWASP Juice Shop, keep the following challenge-triggering
 logic probes alive until they either produce solved-state evidence or are requeued with the
 exact blocker. Do not retire these as "duplicate" just because a broader endpoint finding
