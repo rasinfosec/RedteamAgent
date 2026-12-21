@@ -1,0 +1,28 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "burp_observe": {
+        "type": "remote",
+        "url": "http://127.0.0.1:9876/mcp",
+        "oauth": false,
+        "disabled": false,
+        "codemode": false,
+        "protocol": "legacy",
+        "pool": false
+      }
+    }
+  },
+  "permissions": [
+    {
+      "action": "*",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "burp_observe_get_proxy_http_history",
+      "resource": "*",
+      "effect": "ask"
+    }
+  ]
+}

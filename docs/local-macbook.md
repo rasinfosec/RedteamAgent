@@ -22,6 +22,8 @@ The checked-in V1 `mcp.burp` descriptor uses the PortSwigger extension's documen
 
 The extension version may offer a different URL or legacy transport. Confirm its installed version and connection address in Burp's MCP tab before any integration-profile change. Keep Burp bound to loopback, preserve its approval prompts, and keep configuration-mutating tools off. Use a separate synthetic lab project while checking permissions. Do not allow real customer traffic, credentials, or engagement records to leave the approved environment.
 
+A separate [V2 MCP observation profile](../profiles/mcp-observation/README.md) is available for synthetic, already-captured Burp proxy history with interactive approval. Copy it into a clean directory outside the project; it is not part of the core or autonomous agent runtime. Keep all other tools denied and review effective permissions in the installed client before use.
+
 Reference: [PortSwigger MCP Server extension](https://github.com/PortSwigger/mcp-server).
 
 ## Kali Docker
