@@ -16,6 +16,24 @@ opencode mcp list
 
 The static checker covers the project file, not global configuration, effective client permissions, the status of a real MCP connection, or actual model context. Do not replace or overwrite a working machine-specific model configuration without a backup.
 
+### V2 engagement audit plugin
+
+OpenCode 2 uses a different server-plugin API from OpenCode 1. The checked-in V2 plugin is one automatically discovered file, `.opencode/plugins/engagement-hooks.ts`, with a default definition and registered V2 hooks. The legacy directory entry in `opencode.json`, re-export entrypoint, and V1 SDK manifests/lockfile are removed. No agent prompts, skill files, model settings, or MCP permissions are changed by this migration.
+
+From an existing runtime, back up the machine-specific configuration and replace only the old plugin files with the new layout; do not leave the obsolete `index.ts` or a second copy under the discovered plugins directory. Remove the old `"plugin": ["./plugins"]` entry from the runtime config, preserving all other settings. No Docker rebuild is required for this change. Restart the client and inspect its plugin status. A single engagement audit plugin should load; verify it in a disposable local project with synthetic scope and log files.
+
+The plugin observes shell events for heuristic scope warnings and local audit logging. It does not execute commands, alter permission rules, or enforce scope as a security boundary. The session banner reads local scope, finding and log files; it no longer launches the dispatcher to obtain queue statistics. Direct log-edit warnings cover OpenCode edit/write/patch calls that identify a file path. The local audit log may contain confidential command output; keep it within the authorized environment.
+
+The V2 hook regression tests use mocked server events and temporary files, not a real target:
+
+```bash
+node --experimental-strip-types --test tests/test_engagement_plugin.mjs
+```
+
+The test requires a Node.js release supporting TypeScript stripping (22.18 or newer recommended). Confirm the actual plugin lifecycle with your installed OpenCode version; the mocked test is not a live V2 integration test.
+
+Other V1 server configuration fields generally remain compatible. Converting the agents, commands, skills, MCP descriptors, and permissions to native V2 syntax is a separate task. Review effective permissions carefully: V2 changes the default external-directory handling, and individual agent entries should not mix V1 and V2 formats.
+
 ## Burp
 
 The checked-in V1 `mcp.burp` descriptor uses the PortSwigger extension's documented default Streamable HTTP address on loopback. It is disabled and `burp_*` is denied. This is a dormant configuration placeholder, not a working or validated connection.

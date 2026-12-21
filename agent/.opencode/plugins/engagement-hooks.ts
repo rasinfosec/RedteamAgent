@@ -1,18 +1,8 @@
 /**
- * Engagement Hooks Plugin for RedteamOpencode
- *
- * Provides session-aware engagement tracking, scope enforcement,
- * and automatic logging for red team operations.
- *
- * Event handlers:
- * - session.created: Detect and offer to resume active engagements
- * - chat.message: Track current agent for log attribution
- * - tool.execute.before: Heuristic scope enforcement for bash commands
- * - tool.execute.after: Auto-log bash commands to engagement log.md
- * - file.edited: Warn when log.md is modified directly
+ * OpenCode V2 engagement audit plugin.
+ * Observes local session/tool events for scope warnings and audit logging.
+ * It does not register tools, execute commands, or alter tool permissions.
  */
-
-import type { PluginInput } from "@opencode-ai/plugin"
 import { appendFile, readFile, readdir, stat } from "node:fs/promises"
 import path from "node:path"
 
@@ -28,32 +18,41 @@ interface ScopeJson {
   current_phase: string
 }
 
-export const EngagementHooksPlugin = async ({
-  client,
-  $,
-  directory,
-  worktree,
-}: PluginInput) => {
-  const root = worktree || directory
+/** Minimal structural view of the V2 hook context; no V1 SDK dependency. */
+type ToolEvent = {
+  tool: string
+  sessionID?: string
+  callID?: string
+  agent?: string
+  input?: Record<string, unknown>
+  status?: string
+  result?: unknown
+  error?: { message?: string }
+}
+type SessionContext = { sessionID: string; agent: string }
+type ServerEvent = { type: string; location?: { directory?: string }; data?: Record<string, unknown> }
+type Registration = { dispose: () => Promise<void> | void }
+type PluginContext = {
+  location: { directory: string }
+  session: { hook: (name: "context", callback: (event: SessionContext) => void) => Promise<Registration> }
+  tool: { hook: (name: "execute.before" | "execute.after", callback: (event: ToolEvent) => Promise<void>) => Promise<Registration> }
+  event: { subscribe: (options: { types: string[]; signal: AbortSignal }) => AsyncIterable<ServerEvent> }
+}
 
+async function setup(ctx: PluginContext) {
+  const root = ctx.location.directory
   const log = (level: "debug" | "info" | "warn" | "error", message: string) =>
-    client.app.log({ body: { service: "engagement", level, message } })
+    console[level](message)
 
-  // Track current agent for log attribution.
-  // Updated by chat.message hook, consumed by tool.execute.after.
-  let currentAgent = "operator"
-
-  // Deduplication: track last logged command to prevent double-logging.
-  // OpenCode may fire tool.execute.after multiple times for the same command.
-  let lastLoggedCommand = ""
-  let lastLoggedTimestamp = 0
+  const agents = new Map<string, string>()
+  const logged = new Map<string, number>()
 
   /** Localhost / loopback addresses — always allowed regardless of scope. */
   const LOCALHOST = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1"])
 
   const scopeEntries = (scope: ScopeJson | null): string[] => {
     if (!scope) return []
-    return [...new Set([scope.hostname, ...(scope.scope || [])].filter(Boolean))]
+    return [...new Set([scope.hostname, ...(Array.isArray(scope.scope) ? scope.scope : [])].filter((entry) => typeof entry === "string" && entry.length > 0))]
   }
 
   const validEngagementDir = async (candidate: string | null | undefined): Promise<string | null> => {
@@ -169,212 +168,172 @@ export const EngagementHooksPlugin = async ({
     return str.slice(0, maxLen) + "..."
   }
 
-  return {
-    /**
-     * session.created
-     *
-     * On session start, check for an active engagement (most recent scope.json
-     * with status "in_progress"). If found, read context files and notify.
-     */
-    "session.created": async () => {
-      log("info", "[Engagement] Plugin loaded")
+  const readText = async (file: string): Promise<string> => {
+    try { return await readFile(file, "utf8") } catch { return "" }
+  }
 
-      const engagementDir = await resolveEngagementDir()
-      if (!engagementDir) {
-        log("info", "[Engagement] No active engagement found")
-        return
-      }
+  const describeEngagement = async () => {
+    const engagementDir = await resolveEngagementDir()
+    if (!engagementDir) {
+      log("info", "[Engagement] No active engagement found")
+      return
+    }
+    const scope = await readScope(engagementDir)
+    if (!scope || scope.status !== "in_progress") return
 
-      const scope = await readScope(engagementDir)
-      if (!scope || scope.status !== "in_progress") return
+    const logContent = await readText(path.join(engagementDir, "log.md"))
+    const findingsContent = await readText(path.join(engagementDir, "findings.md"))
+    const logLines = logContent.trim() ? logContent.trim().split("\n").length : 0
+    const findingCount = (findingsContent.match(/^## \[FINDING-/gm) || []).length
+    log("warn",
+      `[Engagement] Active engagement found: ${scope.target}\n` +
+      `  Phase: ${scope.current_phase} | Completed: ${(Array.isArray(scope.phases_completed) ? scope.phases_completed : []).join(", ") || "none"}\n` +
+      `  Findings: ${findingCount} | Log: ${logLines} lines`
+    )
+    // V2 has no V1 Bun shell helper. Keep the banner read-only:
+    // the plugin does not launch a dispatcher just to display queue statistics.
+  }
 
-      let logContent = ""
-      let findingsContent = ""
-      try {
-        logContent = await readFile(path.join(engagementDir, "log.md"), "utf8")
-      } catch {
-        // log.md may not exist yet
-      }
-      try {
-        findingsContent = await readFile(path.join(engagementDir, "findings.md"), "utf8")
-      } catch {
-        // findings.md may not exist yet
-      }
+  const isShell = (event: ToolEvent) => event.tool === "shell" || event.tool === "bash"
+  const commandOf = (event: ToolEvent) =>
+    typeof event.input?.command === "string" ? event.input.command : ""
+  const agentOf = (event: ToolEvent) =>
+    event.agent || (event.sessionID ? agents.get(event.sessionID) : undefined) || "unknown"
 
-      const logLines = logContent.trim().split("\n").length
-      const findingCount = (findingsContent.match(/^## \[FINDING-/gm) || []).length
-
-      let queueInfo = ""
-      try {
-        // Prefer stats-by-stage so the banner shows the streaming-pipeline view
-        // (active stages: ingested|source_analyzed|vuln_confirmed|fuzz_pending)
-        // rather than just by-status. Falls back to legacy stats on older
-        // engagements without the stage column.
-        const statsOutput = await $`./scripts/dispatcher.sh ${path.join(engagementDir, "cases.db")} stats-by-stage`.text()
-        queueInfo = statsOutput.trim()
-      } catch {
-        try {
-          const fallback = await $`./scripts/dispatcher.sh ${path.join(engagementDir, "cases.db")} stats`.text()
-          queueInfo = fallback.trim()
-        } catch {
-          queueInfo = "no queue"
-        }
-      }
-
-      log(
-        "warn",
-        `[Engagement] Active engagement found: ${scope.target}\n` +
-          `  Phase: ${scope.current_phase} | Completed: ${(scope.phases_completed || []).join(", ") || "none"}\n` +
-          `  Findings: ${findingCount} | Log: ${logLines} lines\n` +
-          `  Queue: ${queueInfo}\n` +
-          `  Use /resume to continue or /engage <url> to start fresh.`
-      )
-    },
-
-    /**
-     * chat.message
-     *
-     * Track which agent is currently active for log attribution.
-     * The `agent` field in the input identifies the current agent.
-     */
-    "chat.message": async (
-      input: {
-        sessionID: string
-        agent?: string
-        model?: { providerID: string; modelID: string }
-        messageID?: string
-        variant?: string
-      },
-    ) => {
-      if (input.agent) {
-        currentAgent = input.agent
-      }
-    },
-
-    /**
-     * tool.execute.before
-     *
-     * For bash tool calls, extract hostnames/URLs from the command and
-     * compare against the active engagement's scope list. Warn on
-     * out-of-scope targets. This is heuristic/best-effort.
-     * NOTE: OpenCode plugin API cannot block execution, only warn.
-     */
-    "tool.execute.before": async (
-      input: { tool: string; args?: Record<string, unknown> }
-    ) => {
-      if (input.tool !== "bash") return
-
-      const command = String(input.args?.command || input.args || "")
-      if (!command) return
-
-      const hostnames = extractHostnames(command)
-      if (hostnames.length === 0) return
-
-      const engagementDir = await resolveEngagementDir()
-      if (!engagementDir) return
-
-      const scope = await readScope(engagementDir)
-      const allowedEntries = scopeEntries(scope)
-      if (!scope || allowedEntries.length === 0) return
-
-      for (const hostname of hostnames) {
-        if (!isInScope(hostname, allowedEntries)) {
-          log(
-            "warn",
-            `[Engagement] OUT OF SCOPE: "${hostname}" does not match any scope entry ` +
-              `[${allowedEntries.join(", ")}]. Agent: ${currentAgent}. Verify this is intentional.`
-          )
-        }
-      }
-    },
-
-    /**
-     * tool.execute.after
-     *
-     * For bash tool calls, append a timestamped entry to the active
-     * engagement's log.md with the command, agent name, and truncated output.
-     */
-    "tool.execute.after": async (
-      input: { tool: string; sessionID: string; callID: string; args: any },
-      output: { title: string; output: string; metadata: any }
-    ) => {
-      if (input.tool !== "bash") return
-
-      const command = String(input.args?.command || input.args || "")
-      if (!command) return
-
-      // Skip noise: pure file reads, git ops, test commands
-      if (/^(cat |ls |git |echo |test |\[|pwd)/.test(command)) return
-
-      // Deduplication: skip if same command was logged within the last 3 seconds.
-      const now = Date.now()
-      const commandKey = command.slice(0, 200)
-      if (commandKey === lastLoggedCommand && now - lastLoggedTimestamp < 3000) {
-        log("debug", "[Engagement] Skipping duplicate log entry")
-        return
-      }
-      lastLoggedCommand = commandKey
-      lastLoggedTimestamp = now
-
-      // Try to extract engagement dir from the command itself
-      let engagementDir: string | null = null
-      const engMatch = command.match(/engagements\/[^\s"'\/]+/)
-      if (engMatch) {
-        const candidateDir = `${root}/${engMatch[0]}`
-        try {
-          await readFile(path.join(candidateDir, "log.md"), "utf8")
-          engagementDir = candidateDir
-        } catch {
-          // Not a valid engagement dir, fall back
-        }
-      }
-      if (!engagementDir) {
-        engagementDir = await resolveEngagementDir()
-      }
-      if (!engagementDir) return
-
-      const outputStr = typeof output === "string"
-        ? output
-        : typeof output === "object" && output !== null
-          ? (output.output || JSON.stringify(output))
-          : String(output || "")
-
-      const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z")
-      const summary = truncate(outputStr.trim(), 500)
-      const shortCmd = truncate(command, 200)
-
-      const entry = [
-        "",
-        `## [${timestamp}] ${currentAgent} — Bash`,
-        `**Command**: \`${shortCmd}\``,
-        summary ? `**Output**: ${summary}` : "*No output*",
-        "",
-      ].join("\n")
-
-      try {
-        await appendFile(path.join(engagementDir, "log.md"), entry)
-        log("debug", `[Engagement] Logged command to ${engagementDir}/log.md`)
-      } catch (err) {
-        log("warn", `[Engagement] Failed to append to log.md: ${err}`)
-      }
-    },
-
-    /**
-     * file.edited
-     *
-     * If the edited file path contains "log.md", warn the user that
-     * the engagement log was modified directly.
-     */
-    "file.edited": async (event: { path: string }) => {
-      if (event.path.includes("log.md")) {
-        log(
-          "warn",
-          `[Engagement] Engagement log was modified directly: ${event.path}. ` +
-            `The plugin auto-logs commands -- manual edits may cause inconsistencies.`
+  const before = async (event: ToolEvent) => {
+    if (!isShell(event)) return
+    const command = commandOf(event)
+    if (!command) return
+    const hostnames = extractHostnames(command)
+    if (!hostnames.length) return
+    const engagementDir = await resolveEngagementDir()
+    if (!engagementDir) return
+    const scope = await readScope(engagementDir)
+    const allowedEntries = scopeEntries(scope)
+    if (!scope || !allowedEntries.length) return
+    for (const hostname of hostnames) {
+      if (!isInScope(hostname, allowedEntries)) {
+        log("warn",
+          `[Engagement] OUT OF SCOPE: "${hostname}" does not match any scope entry ` +
+          `[${allowedEntries.join(", ")}]. Agent: ${agentOf(event)}. Verify this is intentional.`
         )
       }
-    },
+    }
   }
+
+  const after = async (event: ToolEvent) => {
+    // The V1 file.edited event is no longer exposed in V2. Observe direct
+    // file edit/write calls instead, without altering their contents.
+    if (event.status === "completed" && ["edit", "write", "patch"].includes(event.tool)) {
+      const editedPath = event.input?.filePath ?? event.input?.path
+      if (typeof editedPath === "string" && path.basename(editedPath) === "log.md") {
+        log("warn", `[Engagement] Engagement log was modified directly: ${editedPath}. Manual edits may cause inconsistencies.`)
+      }
+    }
+
+    if (!isShell(event) || !["completed", "error"].includes(event.status || "")) return
+    const command = commandOf(event)
+    if (!command || /^(cat |ls |git |echo |test |\[|pwd)/.test(command)) return
+
+    // Preserve short-window deduplication but distinguish independent sessions
+    // and tool-call IDs when V2 provides them.
+    const now = Date.now()
+    for (const [key, timestamp] of logged) {
+      if (now - timestamp >= 3000) logged.delete(key)
+    }
+    const key = JSON.stringify([event.sessionID ?? "", event.callID ?? command])
+    if (logged.has(key)) return
+    logged.set(key, now)
+
+    let engagementDir = await resolveEngagementDir()
+    const engMatch = command.match(/engagements\/[^\s"'\/]+/)
+    if (engMatch) {
+      const candidateDir = path.resolve(root, engMatch[0])
+      if (path.dirname(candidateDir) === path.resolve(root, "engagements")) {
+        try {
+          await stat(path.join(candidateDir, "log.md"))
+          engagementDir = candidateDir
+        } catch { /* use the active engagement instead */ }
+      }
+    }
+    if (!engagementDir) return
+
+    const result = event.result
+    const outputStr = event.status === "error"
+      ? String(event.error?.message || "Tool failed")
+      : typeof result === "string" ? result
+      : result && typeof result === "object" && "output" in result && typeof result.output === "string"
+        ? result.output
+        : result == null ? "" : JSON.stringify(result)
+    const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z")
+    const summary = truncate(outputStr.trim(), 500)
+    const entry = [
+      "",
+      `## [${timestamp}] ${agentOf(event)} — Bash`,
+      `**Command**: \`${truncate(command, 200)}\``,
+      summary ? `**Output**: ${summary}` : "*No output*",
+      "",
+    ].join("\n")
+    try {
+      await appendFile(path.join(engagementDir, "log.md"), entry)
+      log("debug", `[Engagement] Logged command to ${engagementDir}/log.md`)
+    } catch (err) {
+      log("warn", `[Engagement] Failed to append to log.md: ${err}`)
+      logged.delete(key)
+    }
+  }
+
+  // Best-effort auditing must not transform or execute the tool call.
+  const observe = (name: string, fn: (event: ToolEvent) => Promise<void>) =>
+    async (event: ToolEvent) => {
+      try { await fn(event) }
+      catch (err) { log("warn", `[Engagement] ${name} audit failed: ${err}`) }
+    }
+
+  const registrations: Registration[] = []
+  const controller = new AbortController()
+  const cleanup = async () => {
+    controller.abort()
+    for (const registration of registrations.reverse()) {
+      try { await registration.dispose() } catch (err) {
+        log("warn", `[Engagement] Hook cleanup failed: ${err}`)
+      }
+    }
+    registrations.length = 0
+    agents.clear()
+    logged.clear()
+  }
+  try {
+    registrations.push(await ctx.session.hook("context", (event) => {
+      if (event.sessionID && event.agent) agents.set(event.sessionID, event.agent)
+    }))
+    registrations.push(await ctx.tool.hook("execute.before", observe("scope", before)))
+    registrations.push(await ctx.tool.hook("execute.after", observe("logging", after)))
+  } catch (err) {
+    await cleanup()
+    throw err
+  }
+  log("info", "[Engagement] Plugin loaded")
+  void (async () => {
+    try {
+      for await (const event of ctx.event.subscribe({
+        types: ["session.created", "session.deleted"],
+        signal: controller.signal,
+      })) {
+        if (controller.signal.aborted) break
+        if (event.location?.directory && path.resolve(event.location.directory) !== path.resolve(root)) continue
+        if (event.type === "session.created") await describeEngagement()
+        if (event.type === "session.deleted" && typeof event.data?.sessionID === "string") {
+          agents.delete(event.data.sessionID)
+        }
+      }
+    } catch (err) {
+      if (!controller.signal.aborted) log("warn", `[Engagement] Event subscription failed: ${err}`)
+    }
+  })()
+  return cleanup
 }
 
-export default EngagementHooksPlugin
+// V2 reads the default definition's id and setup. Auto-discovered directly
+// from .opencode/plugins; no second entry point or legacy SDK is required.
+export default { id: "redteam.engagement-hooks", setup }

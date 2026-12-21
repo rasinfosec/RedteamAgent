@@ -29,9 +29,6 @@
       "skills"
     ]
   },
-  "plugin": [
-    "./plugins"
-  ],
   "mcp": {
     "burp": {
       "type": "remote",
@@ -281,3 +278,4 @@
     }
   }
 }
+
