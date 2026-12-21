@@ -395,7 +395,7 @@ python3 ~/redteam-core/scripts/check_opencode_context.py
 
 Core-only copies the existing runtime files, documents and configuration, but skips Docker checks, image builds, tool-specific installation and Docker smoke tests. It is a configuration validation baseline, not a complete or verified testing environment. Ordinary installations keep their existing dependency behavior. Do not enable tool integrations until permissions and scope have been reviewed.
 
-Use a fresh target directory; upgrades replace the installed runtime configuration. Keep provider credentials and engagement information out of the public fork. See [local and remote model validation](docs/local-inference.md), [MacBook local integration preparation](docs/local-macbook.md), and the separate opt-in [MCP observation profile](profiles/mcp-observation/README.md).
+Use a fresh target directory; upgrades replace the installed runtime configuration. Keep provider credentials and engagement information out of the public fork. See [local and remote model validation](docs/local-inference.md) and [MacBook local integration preparation](docs/local-macbook.md).
 
 ### Lightweight inference configuration (OpenCode V1)
 
