@@ -176,13 +176,17 @@ def read_document(root: Path, engagement_id: str, name: str) -> dict:
     }
 
 
-def _notes_path(data_dir: Path, root: Path, owner_id: int, engagement_id: str) -> Path:
+def engagement_key(root: Path, owner_id: int, engagement_id: str) -> str:
     # Revalidate the engagement on every access; notes cannot create a CLI
     # directory or be used as an arbitrary file read/write interface.
     with engagement_directory(root, engagement_id) as fd:
         data, _ = metadata(fd)
     identity = json.dumps([str(root.absolute()), owner_id, engagement_id, data.get("start_time")])
-    digest = hashlib.sha256(identity.encode()).hexdigest()
+    return hashlib.sha256(identity.encode()).hexdigest()
+
+
+def _notes_path(data_dir: Path, root: Path, owner_id: int, engagement_id: str) -> Path:
+    digest = engagement_key(root, owner_id, engagement_id)
     path = data_dir / "companion-notes" / (digest + ".txt")
     # Notes must never be written anywhere within the CLI directory.
     if path.parent.resolve().is_relative_to(root.resolve()):

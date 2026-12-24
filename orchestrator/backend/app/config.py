@@ -23,6 +23,8 @@ class Settings:
     auto_launch_runs: bool = True
     cli_engagements_dir: str = os.environ.get("REDTEAM_CLI_ENGAGEMENTS_DIR", "")
     cli_owner_id: str = os.environ.get("REDTEAM_CLI_OWNER_ID", "")
+    companion_chat_model: str = os.environ.get("REDTEAM_COMPANION_CHAT_MODEL", "")
+    companion_chat_local_confirmed: bool = os.environ.get("REDTEAM_COMPANION_CHAT_LOCAL_CONFIRMED", "") == "1"
 
 
 settings = Settings()

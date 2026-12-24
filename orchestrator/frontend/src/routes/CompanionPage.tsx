@@ -5,6 +5,7 @@ import {
   type CompanionDocument, type CompanionEngagement, type CompanionList,
 } from "../lib/api";
 import "./CompanionPage.css";
+import { CompanionChat } from "./CompanionChat";
 
 const REFRESH_MS = 5000;
 function formatTime(value: string) {
@@ -109,6 +110,7 @@ function EngagementDetail({ token, engagement, onDirtyChange }: { token: string;
           {engagement.active ? " · CLI selected engagement" : ""}
         </p>
       </section>
+      <CompanionChat token={token} engagement={engagement} />
       <section className="companion__panel">
         <h2>Documents</h2>
         <p className="companion__muted">Previews may contain confidential material. Contents are shown as plain text, not executed or rendered as HTML.</p>

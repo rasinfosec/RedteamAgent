@@ -11,6 +11,10 @@ vi.mock("../src/lib/api", () => ({
   getCompanionDocument: vi.fn(),
   getCompanionNotes: vi.fn(),
   saveCompanionNotes: vi.fn(),
+  getCompanionChat: vi.fn(),
+  askCompanionChat: vi.fn(),
+  clearCompanionChat: vi.fn(),
+  saveCompanionPriorities: vi.fn(),
 }));
 
 const engagement: CompanionEngagement = {
@@ -29,6 +33,7 @@ beforeEach(() => {
     truncated: false, updated_at: engagement.updated_at,
   });
   vi.mocked(api.getCompanionNotes).mockResolvedValue({ content: "" });
+  vi.mocked(api.getCompanionChat).mockResolvedValue({ enabled: true, model: "synthetic:latest", messages: [], priorities: [] });
   vi.mocked(api.saveCompanionNotes).mockImplementation(async (_token, _id, content) => ({ content }));
 });
 afterEach(cleanup);

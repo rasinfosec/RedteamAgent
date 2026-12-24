@@ -568,3 +568,37 @@ export function saveCompanionNotes(token: string, id: string, content: string) {
     { method: "PUT", body: JSON.stringify({ content }) }, token,
   );
 }
+
+export type CompanionChatSource = { name: string; truncated: boolean; updated_at: string };
+export type CompanionChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+  model?: string;
+  sources?: CompanionChatSource[];
+  truncated?: boolean;
+};
+export type CompanionChatState = {
+  enabled: boolean;
+  model: string;
+  messages: CompanionChatMessage[];
+  priorities: string[];
+};
+function companionChatPath(id: string) {
+  return `/companion/engagements/${encodeURIComponent(id)}/chat`;
+}
+export function getCompanionChat(token: string, id: string) {
+  return request<CompanionChatState>(companionChatPath(id), { cache: "no-store" }, token);
+}
+export function askCompanionChat(token: string, id: string, question: string, documents: string[]) {
+  return request<CompanionChatState>(
+    companionChatPath(id), { method: "POST", body: JSON.stringify({ question, documents }) }, token,
+  );
+}
+export function clearCompanionChat(token: string, id: string) {
+  return request<CompanionChatState>(companionChatPath(id), { method: "DELETE" }, token);
+}
+export function saveCompanionPriorities(token: string, id: string, priorities: string[]) {
+  return request<CompanionChatState>(
+    companionChatPath(id) + "/priorities", { method: "PUT", body: JSON.stringify({ priorities }) }, token,
+  );
+}
