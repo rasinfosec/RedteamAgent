@@ -515,3 +515,56 @@ export function getDocument(
     token,
   );
 }
+
+// CLI companion: separate, read-only engagement data and web-owned notes.
+export type CompanionDocumentInfo = {
+  name: string;
+  label: string;
+  bytes: number;
+  updated_at: string;
+};
+export type CompanionEngagement = {
+  id: string;
+  target: string;
+  status: string;
+  current_phase: string;
+  phases_completed: string[];
+  testing_started: boolean | null;
+  active: boolean;
+  updated_at: string;
+  documents: CompanionDocumentInfo[];
+};
+export type CompanionList = {
+  engagements: CompanionEngagement[];
+  limited: boolean;
+};
+export type CompanionDocument = {
+  name: string;
+  content: string;
+  truncated: boolean;
+  updated_at: string;
+};
+
+export function getCompanionAccount(token: string) {
+  return request<{ id: number; username: string }>("/auth/me", {}, token);
+}
+export function listCompanionEngagements(token: string) {
+  return request<CompanionList>("/companion/engagements", { cache: "no-store" }, token);
+}
+export function getCompanionDocument(token: string, id: string, name: string) {
+  return request<CompanionDocument>(
+    `/companion/engagements/${encodeURIComponent(id)}/documents/${encodeURIComponent(name)}`,
+    { cache: "no-store" }, token,
+  );
+}
+export function getCompanionNotes(token: string, id: string) {
+  return request<{ content: string }>(
+    `/companion/engagements/${encodeURIComponent(id)}/notes`, { cache: "no-store" }, token,
+  );
+}
+export function saveCompanionNotes(token: string, id: string, content: string) {
+  return request<{ content: string }>(
+    `/companion/engagements/${encodeURIComponent(id)}/notes`,
+    { method: "PUT", body: JSON.stringify({ content }) }, token,
+  );
+}

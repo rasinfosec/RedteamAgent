@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CompanionPage } from "./CompanionPage";
 import { Sidebar } from "../components/shell/Sidebar";
 import { RunPanel } from "../components/shell/RunPanel";
 import { TabNav, type TabId } from "../components/shell/TabNav";
@@ -36,6 +37,7 @@ const STOPPING_RIBBON_MS = 10_000;
 
 type Route =
   | { kind: "home" }
+  | { kind: "companion" }
   | { kind: "run"; projectId: number; runId: number; tab: TabId };
 
 const VALID_TABS: readonly TabId[] = ["dashboard", "progress", "cases", "documents", "events"] as const;
@@ -46,6 +48,7 @@ function parseRoute(hash: string): Route {
   const qIdx = raw.indexOf("?");
   const pathOnlyRaw = qIdx < 0 ? raw : raw.slice(0, qIdx);
   const pathOnly = pathOnlyRaw.replace(/\/$/, "");
+  if (pathOnly === "/companion") return { kind: "companion" };
   const match = pathOnly.match(/^\/projects\/(\d+)\/runs\/(\d+)(?:\/([\w-]+))?$/);
   if (match) {
     const rawTab = match[3];
@@ -278,6 +281,8 @@ export function ShellPage(props: ShellPageProps) {
           selectedRunId={selected?.id ?? null}
           onSelectRun={(pid, rid) => navigate(`/projects/${pid}/runs/${rid}/dashboard`)}
           onNewRun={() => navigate("/")}
+          onCompanion={() => navigate("/companion")}
+          companionSelected={route.kind === "companion"}
           username={username}
           onLogout={onLogout}
           projectIdForRun={(r) => (r as Run & { __projectId: number }).__projectId}
@@ -294,6 +299,7 @@ export function ShellPage(props: ShellPageProps) {
         />
       </aside>
       <main className="shell__main">
+        {route.kind === "companion" && <CompanionPage token={token} />}
         {route.kind === "home" && (
           <div style={{ padding: "var(--sp-6)", overflowY: "auto" }}>
             <NewRunForm

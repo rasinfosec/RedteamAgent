@@ -9,6 +9,7 @@ export default defineConfig({
     proxy: {
       "/auth": "http://127.0.0.1:18000",
       "/projects": "http://127.0.0.1:18000",
+      "/companion": "http://127.0.0.1:18000",
       "/ws": {
         target: "ws://127.0.0.1:18000",
         ws: true,

@@ -6,6 +6,8 @@ type SidebarProps = {
   selectedRunId: number | null;
   onSelectRun: (projectId: number, runId: number) => void;
   onNewRun: () => void;
+  onCompanion?: () => void;
+  companionSelected?: boolean;
   username: string;
   onLogout: () => void;
   projectIdForRun: (run: Run) => number;
@@ -27,7 +29,7 @@ function runStateClass(run: Run): "running" | "done" | "failed" | "queued" | "st
 
 export function Sidebar({
   runs, selectedRunId, onSelectRun, onNewRun, username, onLogout, projectIdForRun,
-  projects = [], onEditProject, onDeleteProject, onDeleteRun,
+  projects = [], onEditProject, onDeleteProject, onDeleteRun, onCompanion, companionSelected,
 }: SidebarProps) {
   // Build a map of projectId -> Project for header rendering
   const projectMap = new Map(projects.map((p) => [p.id, p]));
@@ -64,6 +66,12 @@ export function Sidebar({
         <button className="sidebar__new-run" type="button" onClick={onNewRun}>
           + NEW RUN
         </button>
+        {onCompanion && (
+          <button className="sidebar__companion" type="button" onClick={onCompanion}
+            aria-current={companionSelected ? "true" : undefined}>
+            CLI ENGAGEMENTS
+          </button>
+        )}
       </div>
 
       <ul className="sidebar__list">

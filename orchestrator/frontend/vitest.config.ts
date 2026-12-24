@@ -27,7 +27,10 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
-    include: [path.resolve(__dirname, "../../tests/orchestrator/frontend/*.test.{ts,tsx}")],
+    include: [
+      path.resolve(__dirname, "../../tests/orchestrator/frontend/*.test.{ts,tsx}"),
+      path.resolve(__dirname, "companion_tests/*.test.{ts,tsx}"),
+    ],
     // Exclude any deps that might leak in via the node_modules symlink we
     // created at tests/orchestrator/frontend/node_modules to make vite's
     // package resolver find react from this package.

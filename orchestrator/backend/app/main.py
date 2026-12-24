@@ -4,6 +4,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 
 from .api.artifacts import router as artifacts_router
+from .api.cli_companion import router as cli_companion_router
 from .api.cases import router as cases_router
 from .api.dispatches import router as dispatches_router
 from .api.documents import router as documents_router
@@ -33,6 +34,7 @@ app.include_router(dispatches_router)
 app.include_router(cases_router)
 app.include_router(documents_router)
 app.include_router(artifacts_router)
+app.include_router(cli_companion_router)
 
 
 @app.get("/healthz")

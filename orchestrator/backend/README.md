@@ -13,3 +13,7 @@ Read endpoints:
 - `GET /projects/:p/runs/:r/dispatches` — filterable dispatch list
 - `GET /projects/:p/runs/:r/cases` / `.../cases/:case_id` — cases + detail
 - `GET /projects/:p/runs/:r/documents` / `.../documents/:path` — run artifacts
+
+## CLI companion
+
+See [the orchestration README](../README.md) for local setup, supported documents, notes, and the synthetic regression tests.
